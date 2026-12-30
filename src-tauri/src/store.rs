@@ -26,6 +26,14 @@ pub struct Settings {
     pub audio_output_id: String,
     pub launch_at_login: bool,
     pub sync_spotify: bool,
+    #[serde(default)]
+    pub spotify_client_id: String,
+    #[serde(default)]
+    pub spotify_access_token: String,
+    #[serde(default)]
+    pub spotify_refresh_token: String,
+    #[serde(default)]
+    pub spotify_token_expires_at: u64,
 }
 
 impl Default for Settings {
@@ -50,6 +58,10 @@ impl Default for Settings {
             audio_output_id: "default".into(),
             launch_at_login: false,
             sync_spotify: true,
+            spotify_client_id: String::new(),
+            spotify_access_token: String::new(),
+            spotify_refresh_token: String::new(),
+            spotify_token_expires_at: 0,
         }
     }
 }

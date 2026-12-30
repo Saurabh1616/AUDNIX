@@ -1,6 +1,6 @@
 [package]
 name = "audnix"
-version = "2.0.0"
+version = "2.1.0"
 description = "Ultra-lightweight frosted-glass edge music player with live Spotify sync, online library, and synced lyrics."
 authors = ["Saurabh Rajpoot <sprsaurabh4444@gmail.com>"]
 license = "MIT"
@@ -31,7 +31,16 @@ futures-util = "0.3"
 regex = "1"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = ["Media_Control", "Storage_Streams", "Foundation", "Foundation_Collections"] }
+windows = { version = "0.58", features = [
+    "Media_Control",
+    "Storage_Streams",
+    "Foundation",
+    "Foundation_Collections",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+] }
 
 [profile.release]
 panic = "abort"

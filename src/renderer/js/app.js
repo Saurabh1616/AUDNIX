@@ -47,6 +47,11 @@
     syncTrackKey: '',
     syncLastPos: 0,
     syncLastDur: 0,
+    syncLastStamp: 0,
+    spotifyConnected: false,
+    spotifyTrackLiked: false,
+    spotifyQueueTracks: [],
+    syncTickId: null,
     onlineCategory: 'trending',
     onlineTracks: [],
     lyrics: { synced: false, lines: [] },
@@ -140,7 +145,17 @@
     els.miniBar.hidden = !showMini;
     els.suggestionsBox.hidden = true;
 
-    if (v === 'queue') renderQueue();
+    if (v === 'queue') {
+      renderQueue();
+      if (state.syncActive && state.spotifyConnected && api?.spotifyQueue) {
+        api.spotifyQueue().then((q) => {
+          if (Array.isArray(q)) {
+            state.spotifyQueueTracks = q;
+            if (state.view === 'queue') renderQueue();
+          }
+        }).catch(() => {});
+      }
+    }
     if (v === 'library') renderLibrary();
     if (v === 'collection') renderCollection();
     if (v === 'lyrics') renderLyrics();
@@ -177,6 +192,7 @@
   }
 
   function isLiked(track) {
+    if (state.syncActive && state.spotifyConnected) return state.spotifyTrackLiked;
     return Boolean(track && state.library.liked.some((t) => t.id === track.id));
   }
 
@@ -353,6 +369,16 @@
 
   async function playTrack(track, autoPlay = true) {
     if (!track) return;
+    // If this track came from Spotify search/queue, play it directly on Spotify!
+    if (track.source === 'spotify' && api?.spotifyPlayUri && state.spotifyConnected) {
+      try {
+        await api.spotifyPlayUri(track.id);
+        showToast(`Playing on Spotify: ${track.title}`);
+        return;
+      } catch {
+        showToast('Open Spotify on a device to play');
+      }
+    }
     // User chose an in-app track -> temporarily pause external Spotify mirroring
     state.syncActive = false;
     state.syncTrackKey = '';
@@ -457,10 +483,30 @@
     state.syncTrackKey = key;
     state.syncLastPos = Number(media.positionSec || 0);
     state.syncLastDur = Number(media.durationSec || 0);
+    state.syncLastStamp = performance.now();
     state.playing = Boolean(media.playing);
     state.isLiveStream = false;
     stopSimClock();
     audio.pause();
+
+    // Sync real Spotify per-app volume into slider (when user isn't dragging it)
+    if (typeof media.volume === 'number' && Number.isFinite(media.volume)) {
+      if (document.activeElement !== els.volSlider && document.activeElement !== els.volSliderL) {
+        state.settings.volume = Math.max(0, Math.min(1, media.volume));
+        state.settings.muted = Boolean(media.muted);
+        syncVolumeSliders();
+      }
+    }
+
+    // Start crisp 150ms local lyrics clock for zero lag on Top notch & Lyrics view!
+    if (!state.syncTickId) {
+      state.syncTickId = setInterval(() => {
+        if (!state.syncActive || !state.playing) return;
+        const elapsed = (performance.now() - state.syncLastStamp) / 1000;
+        const est = Math.min(state.syncLastDur || 9999, state.syncLastPos + elapsed);
+        updateProgress(est, state.syncLastDur || 1);
+      }, 150);
+    }
 
     if (els.syncBadge) {
       els.syncBadge.hidden = false;
@@ -489,6 +535,20 @@
           renderLyrics();
         }
       });
+      // Check real Spotify Like status & Queue if connected
+      if (api?.spotifyStatus && media.sourceApp === 'Spotify') {
+        api.spotifyStatus().then((st) => {
+          state.spotifyConnected = Boolean(st?.connected);
+          state.spotifyTrackLiked = Boolean(st?.liked);
+          syncLikeButtons();
+        }).catch(() => {});
+        api.spotifyQueue?.().then((q) => {
+          if (Array.isArray(q)) {
+            state.spotifyQueueTracks = q;
+            if (state.view === 'queue') renderQueue();
+          }
+        }).catch(() => {});
+      }
     } else if (media.cover && state.currentTrack && !state.currentTrack.cover) {
       state.currentTrack.cover = media.cover;
       updateTrackUI(state.currentTrack);
@@ -554,15 +614,28 @@
     playTrack(pool[(i - 1 + pool.length) % pool.length], true);
   }
 
-  function toggleLike() {
+  async function toggleLike() {
     const t = state.currentTrack;
     if (!t) return;
+    // If synced with Spotify and connected via Spotify API -> like/unlike directly on Spotify!
+    if (state.syncActive && state.spotifyConnected && api?.spotifyToggleLike) {
+      const nextLike = !state.spotifyTrackLiked;
+      try {
+        await api.spotifyToggleLike(nextLike);
+        state.spotifyTrackLiked = nextLike;
+        syncLikeButtons();
+        showToast(nextLike ? 'Liked on Spotify ♥' : 'Removed from Spotify Likes');
+        return;
+      } catch (err) {
+        showToast(`Spotify like failed: ${String(err).slice(0, 32)}`);
+      }
+    }
     if (isLiked(t)) {
       state.library.liked = state.library.liked.filter((x) => x.id !== t.id);
       showToast('Removed from Liked songs');
     } else {
       state.library.liked.unshift({ ...t });
-      showToast('Saved to Liked songs');
+      showToast(state.syncActive ? 'Saved locally (connect Spotify in ···)' : 'Saved to Liked songs');
     }
     api?.saveLibrary(state.library);
     syncLikeButtons();
@@ -652,6 +725,20 @@
     setView('search');
     els.searchResults.innerHTML = `<div class="empty-state">Searching…</div>`;
 
+    // When playing from Spotify & connected, search Spotify itself first!
+    if (state.syncActive && state.spotifyConnected && api?.spotifySearch) {
+      try {
+        const sp = await api.spotifySearch(query);
+        if (sp?.tracks?.length || sp?.artist) {
+          state.searchResults = sp;
+          renderSearchResults();
+          return;
+        }
+      } catch {
+        // fallback cleanly to YouTube Music library
+      }
+    }
+
     if (api && !api.isDemo) {
       try {
         const res = await api.search(query);
@@ -679,11 +766,20 @@
 
   function renderQueue() {
     let html = '';
+    if (state.syncActive && state.spotifyConnected && state.spotifyQueueTracks.length) {
+      html += `<div class="list-section-head"><span>Spotify Queue</span><span>${state.spotifyQueueTracks.length}</span></div>`;
+      html += `<div id="spQueueWrap">${state.spotifyQueueTracks.map((t, i) => renderTrackRow(t, { idx: i })).join('')}</div>`;
+      els.queueList.innerHTML = html;
+      const spWrap = $('spQueueWrap');
+      if (spWrap) bindTrackRows(spWrap, state.spotifyQueueTracks, { stay: true });
+      return;
+    }
     if (state.queue.length) {
       html += `<div class="list-section-head"><span>Up next</span><span>${state.queue.length}</span></div>`;
       html += `<div id="userQueueWrap">${state.queue.map((t, i) => renderTrackRow(t, { idx: i, draggable: true, removable: true })).join('')}</div>`;
     }
-    html += `<div class="list-section-head"><span>Similar songs</span></div>`;
+    const label = state.syncActive ? 'Related songs (connect Spotify in ··· for live queue)' : 'Similar songs';
+    html += `<div class="list-section-head"><span>${label}</span></div>`;
     const sim = state.autoQueue.length ? state.autoQueue : demo.DEMO_TRACKS.filter((t) => t.id !== state.currentTrack?.id);
     html += `<div id="simQueueWrap">${sim.map((t, i) => renderTrackRow(t, { idx: i })).join('')}</div>`;
     els.queueList.innerHTML = html;
@@ -988,6 +1084,7 @@
       if (!els.menuPopover.hidden) {
         syncOptionsUI();
         populateAudioOutputs();
+        if (typeof refreshSpotifyUi === 'function') refreshSpotifyUi();
       }
     });
     $('btnClose').addEventListener('click', () => setMode('collapsed'));
@@ -1077,23 +1174,79 @@
       });
     });
 
-    // Volume & mute
+    // Volume & mute (controls REAL Spotify volume when synced!)
     [els.volSlider, els.volSliderL].forEach((sl) => {
       sl.addEventListener('input', () => {
         state.settings.volume = Number(sl.value);
         state.settings.muted = state.settings.volume === 0;
-        audio.setVolume(state.settings.volume);
-        audio.setMuted(state.settings.muted);
+        if (state.syncActive && api?.mediaSetVolume) {
+          api.mediaSetVolume(state.settings.volume, state.settings.muted);
+        } else {
+          audio.setVolume(state.settings.volume);
+          audio.setMuted(state.settings.muted);
+        }
         api?.updateSettings({ volume: state.settings.volume, muted: state.settings.muted });
         syncVolumeSliders();
       });
     });
     ['btnMute', 'btnMuteL'].forEach((id) => $(id).addEventListener('click', () => {
       state.settings.muted = !state.settings.muted;
-      audio.setMuted(state.settings.muted);
+      if (state.syncActive && api?.mediaSetVolume) {
+        api.mediaSetVolume(null, state.settings.muted);
+      } else {
+        audio.setMuted(state.settings.muted);
+      }
       api?.updateSettings({ muted: state.settings.muted });
       syncVolumeSliders();
     }));
+
+    // Optional Spotify PKCE Connect inside Options drawer
+    const spBtn = $('btnSpotifyConnect');
+    const spInput = $('spotifyClientIdInput');
+    const spStatus = $('spotifyConnStatus');
+    const refreshSpotifyUi = async () => {
+      if (!api?.spotifyStatus) return;
+      try {
+        const st = await api.spotifyStatus();
+        state.spotifyConnected = Boolean(st?.connected);
+        if (spBtn) spBtn.textContent = state.spotifyConnected ? 'Connected' : 'Connect';
+        if (spStatus) {
+          spStatus.textContent = state.spotifyConnected
+            ? 'Connected! Live Spotify Queue, Like & Search active.'
+            : 'Redirect URI: http://127.0.0.1:43821/callback';
+        }
+      } catch {}
+    };
+    spBtn?.addEventListener('click', async () => {
+      if (state.spotifyConnected) {
+        await api?.spotifyDisconnect?.();
+        state.spotifyConnected = false;
+        spBtn.textContent = 'Connect';
+        showToast('Spotify disconnected');
+        return;
+      }
+      const cid = spInput?.value?.trim() || state.settings.spotifyClientId || '';
+      if (!cid) {
+        showToast('Paste your Spotify Client ID first');
+        return;
+      }
+      try {
+        const rand = new Uint8Array(32);
+        crypto.getRandomValues(rand);
+        const verifier = btoa(String.fromCharCode(...rand)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+        const challenge = btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        await api.spotifyConnectStart(cid, challenge, verifier);
+        showToast('Complete Spotify login in browser…');
+      } catch (err) {
+        showToast(`Connect error: ${String(err).slice(0, 32)}`);
+      }
+    });
+    api?.on?.('spotify:connected', () => {
+      state.spotifyConnected = true;
+      showToast('Spotify connected! Queue, Like & Search live.');
+      refreshSpotifyUi();
+    });
 
     // Create playlist
     $('btnCreatePl').addEventListener('click', () => {
@@ -1295,6 +1448,13 @@
     // Check immediately if Spotify is already playing
     if (api?.mediaPoll && state.settings.syncSpotify) {
       api.mediaPoll().then((m) => handleExternalMedia(m)).catch(() => {});
+      if (state.settings.spotifyClientId && $('spotifyClientIdInput')) {
+        $('spotifyClientIdInput').value = state.settings.spotifyClientId;
+      }
+      api.spotifyStatus?.().then((st) => {
+        state.spotifyConnected = Boolean(st?.connected);
+        if ($('btnSpotifyConnect')) $('btnSpotifyConnect').textContent = state.spotifyConnected ? 'Connected' : 'Connect';
+      }).catch(() => {});
     }
 
     // URL query parameters enable deterministic headless showcase capture!

@@ -40,14 +40,24 @@
       invoke('yt_lyrics', { title, artist: artist || '', durationSec: Math.round(durationSec || 0) }),
 
     mediaCommand: (cmd) => invoke('media_command', { cmd }),
+    mediaSetVolume: (volume, muted) => invoke('media_set_volume', { volume: volume ?? null, muted: muted ?? null }),
     mediaPoll: () => invoke('media_poll'),
+
+    spotifyStatus: () => invoke('spotify_status'),
+    spotifyQueue: () => invoke('spotify_queue'),
+    spotifySearch: (query) => invoke('spotify_search', { query }),
+    spotifyPlayUri: (uri) => invoke('spotify_play_uri', { uri }),
+    spotifyToggleLike: (like) => invoke('spotify_toggle_like', { like: Boolean(like) }),
+    spotifyDisconnect: () => invoke('spotify_disconnect'),
+    spotifyConnectStart: (clientId, codeChallenge, verifier) =>
+      invoke('spotify_connect_start', { clientId, codeChallenge, verifier }),
 
     openExternal: (url) => invoke('sys_open_external', { url }),
     checkUpdate: () => invoke('sys_check_update'),
     quit: () => invoke('sys_quit'),
 
     on: (channel, cb) => {
-      const allowed = ['notch:toggle', 'media:key', 'media:sync', 'window:edgeChanged'];
+      const allowed = ['notch:toggle', 'media:key', 'media:sync', 'window:edgeChanged', 'spotify:connected'];
       if (!allowed.includes(channel)) return () => {};
       let unlisten = null;
       listen(channel, (ev) => cb(ev.payload)).then((fn) => { unlisten = fn; });

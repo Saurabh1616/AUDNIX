@@ -86,8 +86,10 @@
           <div class="now-meta">
             <div class="track-titles">
               <div id="trackTitle" class="track-title">Midnight Signal</div>
-              <div id="trackArtist" class="track-artist">Kairo Vale</div>
-              <span id="syncBadge" class="sync-badge" hidden><span class="s-dot"></span><span id="syncSourceLbl">Spotify</span></span>
+              <div class="artist-meta-line">
+                <div id="trackArtist" class="track-artist">Kairo Vale</div>
+                <span id="syncBadge" class="sync-badge" hidden><span class="s-dot"></span><span id="syncSourceLbl">Spotify</span></span>
+              </div>
             </div>
             <button id="btnLikeMain" class="icon-btn like-btn" type="button" title="Like song" aria-label="Like song">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
@@ -432,6 +434,15 @@
             </select>
           </div>
 
+          <div class="pop-group">
+            <div class="pop-label">Spotify Connect (Queue · Like · Search)</div>
+            <div style="display:flex;gap:6px;">
+              <input id="spotifyClientIdInput" class="pop-select" style="flex:1;min-width:0;" type="text" placeholder="Spotify Client ID (optional)">
+              <button id="btnSpotifyConnect" type="button" style="padding:7px 11px;border-radius:9px;background:#1db954;color:#0b120e;font-size:12px;font-weight:700;flex-shrink:0;">Connect</button>
+            </div>
+            <div id="spotifyConnStatus" style="font-size:11px;color:var(--dim);">Optional: unlocks real Spotify Queue, Like &amp; Search.</div>
+          </div>
+
           <div class="pop-actions">
             <button id="btnExport" type="button">Export library</button>
             <button id="btnImport" type="button">Import library</button>
@@ -439,7 +450,7 @@
             <button id="btnSite" type="button">Website</button>
             <button id="btnQuit" type="button" class="danger">Quit AUDNIX</button>
           </div>
-          <div class="pop-foot">AUDNIX v2.0.0 · Tauri + Rust · Saurabh Rajpoot</div>
+          <div class="pop-foot">AUDNIX v2.1.0 · Tauri + Rust · Saurabh Rajpoot</div>
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 mod media_sync;
 mod proxy;
+mod spotify_api;
 mod store;
 mod ytmusic;
 
@@ -18,13 +19,13 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use tauri_plugin_shell::ShellExt;
 use tokio::sync::Mutex as AsyncMutex;
 
-// Sleek, slim edge-notch dimensions (no more chunky bar!)
-const NOTCH_THIN_V: f64 = 46.0;
-const NOTCH_LONG_V: f64 = 138.0;
-const NOTCH_THIN_H: f64 = 44.0;
-const NOTCH_LONG_H: f64 = 258.0;
-const EXPANDED_W: f64 = 372.0;
-const EXPANDED_H: f64 = 496.0;
+// EXACT 1:1 window sizes matching CSS — zero ugly grey shadow halo around notch or player!
+const NOTCH_THIN_V: f64 = 38.0;
+const NOTCH_LONG_V: f64 = 126.0;
+const NOTCH_THIN_H: f64 = 36.0;
+const NOTCH_LONG_H: f64 = 256.0;
+const EXPANDED_W: f64 = 348.0;
+const EXPANDED_H: f64 = 472.0;
 
 struct AppState {
     store: Arc<AppStore>,
@@ -299,10 +300,120 @@ async fn media_command(cmd: String) -> bool {
 }
 
 #[tauri::command]
+async fn media_set_volume(volume: Option<f32>, muted: Option<bool>) -> bool {
+    tokio::task::spawn_blocking(move || media_sync::set_app_volume(volume, muted))
+        .await
+        .unwrap_or(false)
+}
+
+#[tauri::command]
 async fn media_poll() -> Option<media_sync::ExternalMedia> {
     tokio::task::spawn_blocking(media_sync::get_current_media)
         .await
         .unwrap_or(None)
+}
+
+#[tauri::command]
+async fn spotify_status(state: tauri::State<'_, AppState>) -> Result<Value, String> {
+    if spotify_api::get_valid_token(&state.store).await.is_none() {
+        return Ok(json!({ "connected": false, "id": null, "liked": false }));
+    }
+    spotify_api::current_track_info(&state.store).await
+}
+
+#[tauri::command]
+async fn spotify_queue(state: tauri::State<'_, AppState>) -> Result<Vec<ytmusic::Track>, String> {
+    spotify_api::get_queue(&state.store).await
+}
+
+#[tauri::command]
+async fn spotify_search(
+    state: tauri::State<'_, AppState>,
+    query: String,
+) -> Result<ytmusic::SearchResponse, String> {
+    spotify_api::search(&state.store, &query).await
+}
+
+#[tauri::command]
+async fn spotify_play_uri(state: tauri::State<'_, AppState>, uri: String) -> Result<bool, String> {
+    spotify_api::play_uri(&state.store, &uri).await
+}
+
+#[tauri::command]
+async fn spotify_toggle_like(state: tauri::State<'_, AppState>, like: bool) -> Result<Value, String> {
+    spotify_api::toggle_like_current(&state.store, like).await
+}
+
+#[tauri::command]
+fn spotify_disconnect(state: tauri::State<'_, AppState>) -> bool {
+    state.store.update_settings(json!({
+        "spotifyAccessToken": "",
+        "spotifyRefreshToken": "",
+        "spotifyTokenExpiresAt": 0,
+    }));
+    true
+}
+
+#[tauri::command]
+async fn spotify_connect_start(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    client_id: String,
+    code_challenge: String,
+    verifier: String,
+) -> Result<bool, String> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    let cid = client_id.trim().to_string();
+    if cid.is_empty() {
+        return Err("Enter your Spotify Client ID first".into());
+    }
+    state.store.update_settings(json!({ "spotifyClientId": cid }));
+
+    let scope = "user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify";
+    let auth_url = format!(
+        "https://accounts.spotify.com/authorize?client_id={}&response_type=code&redirect_uri={}&code_challenge_method=S256&code_challenge={}&scope={}",
+        urlencoding::encode(&cid),
+        urlencoding::encode("http://127.0.0.1:43821/callback"),
+        urlencoding::encode(&code_challenge),
+        urlencoding::encode(scope),
+    );
+
+    let listener = TcpListener::bind("127.0.0.1:43821")
+        .await
+        .map_err(|e| format!("Callback port busy: {}", e))?;
+
+    let _ = app.shell().open(auth_url, None);
+
+    let store_bg = state.store.clone();
+    let app_bg = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let accepted = tokio::time::timeout(Duration::from_secs(180), listener.accept()).await;
+        if let Ok(Ok((mut sock, _))) = accepted {
+            let mut buf = vec![0u8; 4096];
+            if let Ok(n) = sock.read(&mut buf).await {
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let path = req.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
+                let code = path
+                    .split("code=")
+                    .nth(1)
+                    .map(|s| s.split('&').next().unwrap_or("").to_string())
+                    .unwrap_or_default();
+                let html = if !code.is_empty() {
+                    let _ = spotify_api::exchange_code(&store_bg, cid, code, verifier).await;
+                    let _ = app_bg.emit("spotify:connected", true);
+                    "<html><body style='background:#0b0c12;color:#fff;font-family:sans-serif;text-align:center;padding:80px'><h2>Spotify Connected!</h2><p>You can close this tab and return to AUDNIX.</p></body></html>"
+                } else {
+                    "<html><body style='background:#0b0c12;color:#fff;font-family:sans-serif;text-align:center;padding:80px'><h2>Authorization cancelled.</h2></body></html>"
+                };
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", html.len(), html);
+                let _ = sock.write_all(resp.as_bytes()).await;
+            }
+        }
+    });
+
+    Ok(true)
 }
 
 #[tauri::command]
@@ -451,10 +562,10 @@ pub fn run() {
                 }
             });
 
-            // Background Spotify / OS Media Sync loop (every 1.2s)
+            // Background Spotify / OS Media Sync loop (600ms + LastUpdatedTime interpolation = zero lyrics lag!)
             let store_sync = store.clone();
             tauri::async_runtime::spawn(async move {
-                let mut ticker = tokio::time::interval(Duration::from_millis(1200));
+                let mut ticker = tokio::time::interval(Duration::from_millis(600));
                 loop {
                     ticker.tick().await;
                     let enabled = store_sync.settings.lock().unwrap().sync_spotify;
@@ -488,7 +599,15 @@ pub fn run() {
             yt_related,
             yt_lyrics,
             media_command,
+            media_set_volume,
             media_poll,
+            spotify_status,
+            spotify_queue,
+            spotify_search,
+            spotify_play_uri,
+            spotify_toggle_like,
+            spotify_disconnect,
+            spotify_connect_start,
             sys_open_external,
             sys_check_update,
             sys_quit,
