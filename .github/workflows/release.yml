@@ -74,7 +74,7 @@ jobs:
           elif [ "${{ matrix.label }}" = "macos" ]; then
             find src-tauri/target/release/bundle -type f \( -name "*.dmg" -o -name "*.tar.gz" \) -exec cp {} collected/ \;
           else
-            find src-tauri/target/release/bundle -type f \( -name "*.AppImage" -o -name "*.deb" \) -exec cp {} collected/ \;
+            find src-tauri/target/release/bundle -type f \( -name "AUDNIX*.AppImage" -o -name "AUDNIX*.deb" \) -exec cp {} collected/ \;
           fi
           ls -lh collected/
 

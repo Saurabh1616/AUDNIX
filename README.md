@@ -18,9 +18,9 @@ Hover the notch, search any song, follow synced lyrics, and get back to work. Fr
 
 <p>
 <a href="https://saurabh1616.github.io/AUDNIX/"><b>Website &amp; Live Demo</b></a> ·
-<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-x64-Setup.exe"><b>Windows</b></a> ·
-<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-arm64.dmg"><b>macOS</b></a> ·
-<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-x86_64.AppImage"><b>Linux</b></a> ·
+<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_x64-setup.exe"><b>Windows (5.8 MB)</b></a> ·
+<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_aarch64.dmg"><b>macOS (6.7 MB)</b></a> ·
+<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_amd64.deb"><b>Linux (7.0 MB)</b></a> ·
 <a href="#features">Features</a> ·
 <a href="#support-development">Sponsor</a>
 </p>
@@ -62,20 +62,18 @@ Hover the notch, search any song, follow synced lyrics, and get back to work. Fr
 Visit **[saurabh1616.github.io/AUDNIX](https://saurabh1616.github.io/AUDNIX/)** for automatic OS detection, or grab your build directly:
 
 ### Windows (10 / 11)
-- **x64 Installer (recommended):** [AUDNIX-win-x64-Setup.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-x64-Setup.exe) (90.9 MB)
-- **x64 Portable:** [AUDNIX-win-x64.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-x64.exe) (83.7 MB)
-- **ARM64 (Snapdragon):** [AUDNIX-win-arm64-Setup.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-arm64-Setup.exe) · [Portable](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-arm64.exe)
+- **Installer (recommended):** [AUDNIX_2.0.0_x64-setup.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_x64-setup.exe) (**5.8 MB** — down from 91 MB!)
+- **MSI Installer:** [AUDNIX_2.0.0_x64_en-US.msi](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_x64_en-US.msi) (6.6 MB)
+- **Portable:** [AUDNIX-win-portable.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-portable.exe) (9.7 MB)
 - Because community builds aren't code-signed yet, click **More info › Run anyway** if SmartScreen prompts.
 
-### macOS (11+, Apple Silicon & Intel)
-- **Apple Silicon (M1–M4):** [AUDNIX-mac-arm64.dmg](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-arm64.dmg) (106.7 MB) · [ZIP](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-arm64.zip)
-- **Intel Mac:** [AUDNIX-mac-x64.dmg](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-x64.dmg) (110.9 MB) · [ZIP](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-x64.zip)
+### macOS (11+, Apple Silicon)
+- **Apple Silicon DMG:** [AUDNIX_2.0.0_aarch64.dmg](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_aarch64.dmg) (**6.7 MB** — down from 107 MB!)
 - On first launch, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
 ### Linux
-- **Universal AppImage:** [AUDNIX-linux-x86_64.AppImage](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-x86_64.AppImage) (111.2 MB) — `chmod +x` and run
-- **Debian / Ubuntu:** [AUDNIX-linux-amd64.deb](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-amd64.deb) (88.4 MB) — `sudo dpkg -i AUDNIX-linux-amd64.deb`
-- **Portable archive:** [AUDNIX-linux-x64.tar.gz](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-x64.tar.gz) (105.4 MB)
+- **Debian / Ubuntu:** [AUDNIX_2.0.0_amd64.deb](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_amd64.deb) (**7.0 MB** — down from 88 MB!) — `sudo dpkg -i AUDNIX_2.0.0_amd64.deb`
+- **Universal AppImage:** [AUDNIX_2.0.0_amd64.AppImage](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.0.0_amd64.AppImage) — `chmod +x` and run
 - **Verify downloads:** [SHA256SUMS.txt](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/SHA256SUMS.txt) · [All Releases](https://github.com/Saurabh1616/AUDNIX/releases)
 
 ## Build from source
