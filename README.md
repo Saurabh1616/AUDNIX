@@ -4,14 +4,15 @@
 
 <h1>AUDNIX</h1>
 
-<p><b>A minimal frosted-glass music player that lives at the edge of your screen.</b><br>
-Hover the notch, search any song, follow synced lyrics, and get back to work. Free, open source, no account.</p>
+<p><b>An ultra-lightweight (~5.8 MB) frosted-glass sidetouch edge music player built with Tauri v2 + Rust.</b><br>
+Hover the slim notch on any screen edge for live Spotify sync, zero-lag synced lyrics, and online streaming without login. Free and open source.</p>
 
 <p>
 <a href="https://github.com/Saurabh1616/AUDNIX/releases/latest"><img src="https://img.shields.io/github/v/release/Saurabh1616/AUDNIX?color=e57a3d&label=release" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/Tauri%20v2-Rust-orange" alt="Tauri v2 + Rust">
 <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-e57a3d" alt="Windows 10/11">
-<img src="https://img.shields.io/badge/macOS-11%2B-a855f7" alt="macOS 11+">
-<img src="https://img.shields.io/badge/Linux-AppImage%20%7C%20deb-38bdf8" alt="Linux">
+<img src="https://img.shields.io/badge/macOS-11%2B%20(Apple%20Silicon)-a855f7" alt="macOS 11+">
+<img src="https://img.shields.io/badge/Linux-deb%20%7C%20AppImage-38bdf8" alt="Linux">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38c172" alt="MIT license"></a>
 <a href="#support-development"><img src="https://img.shields.io/badge/Sponsor-UPI%20%7C%20GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor"></a>
 </p>
@@ -22,10 +23,11 @@ Hover the notch, search any song, follow synced lyrics, and get back to work. Fr
 <a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_aarch64.dmg"><b>macOS (6.7 MB)</b></a> ·
 <a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_amd64.deb"><b>Linux (7.0 MB)</b></a> ·
 <a href="#features">Features</a> ·
+<a href="#whats-new-in-v220">Changelog</a> ·
 <a href="#support-development">Sponsor</a>
 </p>
 
-<img src="docs/assets/audnix-hero.png" width="880" alt="AUDNIX edge-notch music player showcase">
+<img src="docs/assets/audnix-hero.png" width="880" alt="AUDNIX sidetouch edge-notch music player showcase">
 
 <p><sub>▶ <a href="https://saurabh1616.github.io/AUDNIX/#demo"><b>Watch the demo video</b></a> · or open <a href="docs/assets/audnix-demo.mp4">audnix-demo.mp4</a></sub></p>
 
@@ -47,54 +49,64 @@ Hover the notch, search any song, follow synced lyrics, and get back to work. Fr
 
 | | |
 |---|---|
+| **Sidetouch edge notch** | Ultra-slim halo-free notch tucked flush against the **left**, **top**, or **right** edge of any monitor — hover to expand, drag to dock anywhere |
 | **Adaptive frosted glass** | Dynamically tints the player glass, seek track, and live spectrum bars to match each album cover — or choose a custom accent swatch |
 | **Big Cover mode** | Click any album cover to expand it edge-to-edge behind soft translucent gradients |
-| **Synced lyrics** | Time-aligned lyrics via LRCLIB with smooth auto-scroll, click-to-seek, and optional top-notch lyric ticker |
-| **Search & links** | Search songs, artists, and albums with live type-ahead suggestions — or paste YouTube / YouTube Music links directly |
+| **Zero-lag synced lyrics** | Time-aligned lyrics via LRCLIB with smooth interpolation, auto-scroll, click-to-seek, and optional top-notch lyric ticker |
+| **Live Spotify sync & PKCE** | Syncs with running Spotify / OS media playback with real Spotify volume control, plus optional PKCE login for Queue, Like, and Search |
+| **Online streaming & search** | Built-in search with live type-ahead suggestions and no-login streaming via YouTube Music / InnerTube (paste track links directly too) |
 | **Queue & auto-fill** | Drag to reorder your upcoming queue, remove tracks, and keep listening with automatic similar-song radio |
-| **Local library** | Liked songs, saved artists, custom playlists, and play history stored locally as JSON with `.bak` recovery and export/import |
-| **Dock anywhere** | Drag the notch to the **left**, **top**, or **right** edge of any monitor |
+| **Local library** | Liked songs, saved artists, custom playlists, and play history stored locally as JSON with automatic `.bak` recovery |
+| **Pin mode & auto-updates** | One-click **Pin open** button right on the top bar, plus an in-app update popup that downloads and launches the latest installer |
 | **Audio polish** | Volume normalization, crossfade selector, audio output switcher, and fade-out sleep timer |
-| **Cross-platform** | Built cleanly with Electron for **Windows**, **macOS**, and **Linux** with tray controls, global shortcut (`Ctrl/Cmd+Shift+A`), and media keys |
+| **Tauri v2 + Rust** | Tiny native installers (~5.8 MB Windows, ~6.7 MB macOS, ~7.0 MB Linux) with system tray controls, global shortcut (`Ctrl/Cmd+Shift+A`), autostart, and media keys |
+
+## What's new in v2.2.0
+
+- **Main-bar Pin button** — keep the player open without opening the settings popover.
+- **In-app Auto-Update popup & installer** — detects newer GitHub Releases, downloads the matching asset, and installs automatically (silent NSIS upgrade on Windows).
+- **Cleaner Spotify login** — dedicated **Log in with Spotify** button with collapsible Client ID configuration (`http://127.0.0.1:43821/callback`).
+- **Streamlined local storage** — removed redundant manual import/export dialogs while keeping automatic `.bak` backup recovery.
+- Includes all **v2.0 / v2.1** upgrades: Tauri v2 + Rust migration (~94% smaller installers), halo-free slim notch, zero-lag lyrics sync, real Spotify volume control, and PKCE Queue/Like/Search.
 
 ## Install
 
 Visit **[saurabh1616.github.io/AUDNIX](https://saurabh1616.github.io/AUDNIX/)** for automatic OS detection, or grab your build directly:
 
-### Windows (10 / 11)
-- **Installer (recommended):** [AUDNIX_2.2.0_x64-setup.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_x64-setup.exe) (**5.8 MB** — down from 91 MB!)
+### Windows (10 / 11, x64)
+- **Installer (recommended):** [AUDNIX_2.2.0_x64-setup.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_x64-setup.exe) (**5.8 MB**)
 - **MSI Installer:** [AUDNIX_2.2.0_x64_en-US.msi](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_x64_en-US.msi) (6.6 MB)
-- **Portable:** [AUDNIX-win-portable.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-portable.exe) (9.7 MB)
+- **Portable:** [AUDNIX-win-portable.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-portable.exe) (9.6 MB)
 - Because community builds aren't code-signed yet, click **More info › Run anyway** if SmartScreen prompts.
 
 ### macOS (11+, Apple Silicon)
-- **Apple Silicon DMG:** [AUDNIX_2.2.0_aarch64.dmg](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_aarch64.dmg) (**6.7 MB** — down from 107 MB!)
+- **Apple Silicon DMG:** [AUDNIX_2.2.0_aarch64.dmg](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_aarch64.dmg) (**6.7 MB**)
 - On first launch, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
-### Linux
-- **Debian / Ubuntu:** [AUDNIX_2.2.0_amd64.deb](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_amd64.deb) (**7.0 MB** — down from 88 MB!) — `sudo dpkg -i AUDNIX_2.2.0_amd64.deb`
-- **Universal AppImage:** [AUDNIX_2.2.0_amd64.AppImage](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_amd64.AppImage) — `chmod +x` and run
+### Linux (amd64)
+- **Debian / Ubuntu:** [AUDNIX_2.2.0_amd64.deb](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_amd64.deb) (**7.0 MB**) — `sudo dpkg -i AUDNIX_2.2.0_amd64.deb`
+- **Universal AppImage:** [AUDNIX_2.2.0_amd64.AppImage](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_amd64.AppImage) (81.7 MB) — `chmod +x` and run
 - **Verify downloads:** [SHA256SUMS.txt](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/SHA256SUMS.txt) · [All Releases](https://github.com/Saurabh1616/AUDNIX/releases)
 
 ## Build from source
 
-Requires [Node.js 20+](https://nodejs.org/).
+Requires [Rust (stable)](https://rustup.rs/), [Node.js 20+](https://nodejs.org/), and the [Tauri v2 CLI](https://v2.tauri.app/start/prerequisites/) (`cargo install tauri-cli --version "^2" --locked`).
+
+On Ubuntu/Debian, install the system libraries first:
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev pkg-config playerctl
+```
+
+Then clone and run:
 
 ```bash
 git clone https://github.com/Saurabh1616/AUDNIX.git
 cd AUDNIX
 npm install
-npm start        # Run AUDNIX
-npm run demo     # Run with built-in demo catalog
-npm run check    # Syntax-check all modules
-```
-
-Package installers for your platform:
-
-```bash
-npm run build:win    # Windows (.exe NSIS + portable)
-npm run build:mac    # macOS (.dmg + .zip)
-npm run build:linux  # Linux (.AppImage + .deb + .tar.gz)
+npm run check    # Syntax-check all frontend JS modules
+npm run dev      # Run AUDNIX in development mode (cargo tauri dev)
+npm run build    # Build native release installers (cargo tauri build)
 ```
 
 Every git tag matching `v*` triggers [GitHub Actions](.github/workflows/release.yml) to build Windows, macOS, and Linux binaries plus `SHA256SUMS.txt` automatically.
@@ -111,28 +123,35 @@ Every git tag matching `v*` triggers [GitHub Actions](.github/workflows/release.
 ## Project structure
 
 ```
-src/
-├── main/
-│   ├── main.js          # Transparent always-on-top edge window, tray, docking, shortcuts
-│   ├── preload.js       # Secure contextBridge IPC layer
-│   ├── store.js         # Persistent local JSON storage with backup & export/import
-│   ├── ytmusic.js       # InnerTube search, metadata, stream resolver & LRCLIB lyrics
-│   └── proxy.js         # Loopback HTTP Range streaming proxy (nothing saved to disk)
-└── renderer/
-    ├── index.html       # 6-view frosted glass player + collapsed edge notch
-    ├── styles/main.css  # Dynamic glass morphism, sliders, lyrics mask & notch geometry
-    └── js/
-        ├── app.js       # State manager, navigation, drag queue, playlists & options
-        ├── audio.js     # Web Audio API engine, 5-band analyser, loudness normalization
-        ├── color.js     # Adaptive cover color extraction & glass gradient theming
-        └── demo-data.js # Original built-in demo catalog & lyrics
+src-tauri/
+├── Cargo.toml           # Tauri v2 + Rust dependencies & size-optimized release profile
+├── tauri.conf.json      # Transparent frameless window & bundle config
+└── src/
+    ├── main.rs          # Binary entrypoint
+    ├── lib.rs           # Window docking, tray icon, global shortcut, updater & IPC commands
+    ├── media_sync.rs    # OS media session & real Spotify per-app volume control
+    ├── spotify_api.rs   # Spotify OAuth PKCE client (Queue, Like, Search, Play URI)
+    ├── ytmusic.rs       # InnerTube search, metadata, stream resolver & LRCLIB lyrics
+    ├── proxy.rs         # In-memory loopback HTTP Range streaming proxy
+    └── store.rs         # Local JSON storage with automatic .bak backup recovery
+
+src/renderer/
+├── index.html           # 6-view frosted glass player, edge notch, update modal & popovers
+├── styles/main.css      # Halo-free glass morphism, sliders, lyrics mask & notch geometry
+└── js/
+    ├── bridge.js        # Tauri invoke/event IPC bridge
+    ├── app.js           # State manager, navigation, Spotify sync, pin mode & drag queue
+    ├── audio.js         # Web Audio API engine, spectrum analyser & loudness normalization
+    ├── color.js         # Adaptive cover color extraction & glass gradient theming
+    └── demo-data.js     # Built-in demo catalog & lyrics
 ```
 
 ## Privacy
 
-- **Zero accounts, zero telemetry, zero ads.**
-- Library, settings, history, and session are stored locally in your OS user-data directory (`%APPDATA%\AUDNIX` on Windows, `~/Library/Application Support/AUDNIX` on macOS, `~/.config/AUDNIX` on Linux).
-- Streams flow directly through an in-memory local loopback proxy and are never written to disk.
+- **Zero accounts required, zero telemetry, zero ads.**
+- Library, settings, history, and session are stored locally in your OS data directory (`%APPDATA%\AUDNIX\data` on Windows, `~/Library/Application Support/AUDNIX/data` on macOS, `~/.local/share/AUDNIX/data` on Linux) with automatic `.bak` backups.
+- Optional Spotify PKCE login communicates directly between your device and Spotify (`http://127.0.0.1:43821/callback`) using your own Client ID.
+- Audio streams flow directly through an in-memory local loopback proxy and are never written to disk.
 
 ## Support development
 
@@ -151,7 +170,7 @@ Also check out **[Amplura for Windows](https://saurabh1616.github.io/Amplura-Win
 
 ## Disclaimer
 
-AUDNIX is an independent open-source project and is not affiliated with or endorsed by Google or YouTube. Please respect the terms of service of any streaming source you connect to.
+AUDNIX is an independent open-source project and is not affiliated with or endorsed by Spotify, Google, or YouTube. Please respect the terms of service of any streaming source you connect to.
 
 ## License
 

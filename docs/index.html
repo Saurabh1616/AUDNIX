@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AUDNIX — Frosted-glass music player at the edge of your screen</title>
-  <meta name="description" content="A minimal frosted-glass edge-notch music player for Windows, macOS, and Linux. Search any song, stream audio, build local playlists, and follow synced lyrics. Free and open source.">
-  <meta property="og:title" content="AUDNIX — Edge Music Player">
-  <meta property="og:description" content="Your music, tucked quietly at the edge of your screen. Free, open source, cross-platform for Windows, macOS, and Linux.">
+  <meta name="description" content="An ultra-lightweight (~5.8 MB) frosted-glass sidetouch edge-notch music player built with Tauri v2 + Rust for Windows, macOS, and Linux. Live Spotify sync, zero-lag synced lyrics, online streaming without login, pin mode, and auto-updates.">
+  <meta property="og:title" content="AUDNIX — Sidetouch Edge Music Player">
+  <meta property="og:description" content="Ultra-lightweight Tauri v2 + Rust sidetouch edge player with live Spotify sync, zero-lag synced lyrics, and frosted-glass design for Windows, macOS, and Linux.">
   <meta property="og:image" content="assets/audnix-hero.png">
   <meta property="og:type" content="website">
   <link rel="icon" href="images/icon.png" type="image/png">
@@ -599,7 +599,7 @@
           </div>
           <h1>Your music, tucked into<br><span class="grad">the edge of your screen.</span></h1>
           <p class="hero-copy">
-            Hover the ultra-slim edge notch. Sync live with Spotify or stream online without login — with adaptive frosted glass and synced lyrics in a tiny ~6 MB Rust app.
+            Hover the ultra-slim sidetouch edge notch. Sync live with Spotify or stream online without login — with adaptive frosted glass, pin mode, auto-updates, and zero-lag synced lyrics in a tiny ~5.8 MB Rust app.
           </p>
 
           <div class="downloads">
@@ -633,11 +633,11 @@
 
           <div class="dl-sub" style="margin-bottom:8px;">
             <span>Direct:</span>
-            <a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-portable.exe">Win Portable (9.7 MB)</a>
+            <a id="dlWinPortable" href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-portable.exe">Win Portable (9.6 MB)</a>
             <span>·</span>
-            <a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_x64_en-US.msi">Win MSI (6.6 MB)</a>
+            <a id="dlWinMsi" href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_x64_en-US.msi">Win MSI (6.6 MB)</a>
             <span>·</span>
-            <a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_amd64.AppImage">Linux AppImage</a>
+            <a id="dlLinuxAppImage" href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX_2.2.0_amd64.AppImage">Linux AppImage (81.7 MB)</a>
           </div>
 
           <div class="dl-sub">
@@ -700,7 +700,7 @@
           <div class="step">
             <div class="step-num">1</div>
             <h3>Download for Windows</h3>
-            <p>Grab the <code>nsis</code> installer or portable <code>.exe</code> for x64 (Intel/AMD) or ARM64 (Snapdragon).</p>
+            <p>Grab the NSIS <code>setup.exe</code> (recommended), <code>.msi</code> installer, or portable <code>.exe</code> for Windows 10/11 (x64).</p>
           </div>
           <div class="step">
             <div class="step-num">2</div>
@@ -717,8 +717,8 @@
         <div class="steps" data-os-panel="mac" hidden>
           <div class="step">
             <div class="step-num">1</div>
-            <h3>Download DMG or ZIP</h3>
-            <p>Pick <code>arm64</code> for Apple Silicon (M1–M4) or <code>x64</code> for Intel Macs, then drag AUDNIX to Applications.</p>
+            <h3>Download DMG</h3>
+            <p>Grab the <code>aarch64.dmg</code> build for Apple Silicon Macs (M1–M4), then drag AUDNIX to Applications.</p>
           </div>
           <div class="step">
             <div class="step-num">2</div>
@@ -801,12 +801,12 @@
             <p>Search songs, artists, and albums with live type-ahead suggestions — or paste any YouTube / YouTube Music link directly into the header bar.</p>
           </div>
           <div class="feature">
-            <h3>Local library &amp; backups</h3>
-            <p>Liked songs, saved artists, custom playlists, play history, and playback queue live in JSON files on your computer with one-click export/import backup.</p>
+            <h3>Live Spotify sync &amp; PKCE</h3>
+            <p>Mirrors active Spotify or OS media playback with real Spotify volume control, plus a cleaner optional Spotify PKCE login for Queue, Like, and Search.</p>
           </div>
           <div class="feature">
-            <h3>Drag-to-dock &amp; hotkeys</h3>
-            <p>Drag the notch to the left, top, or right edge on any monitor. Supports global toggle shortcut, hardware media keys, pin mode, and tray controls.</p>
+            <h3>Drag-to-dock, pin &amp; auto-update</h3>
+            <p>Drag the notch to the left, top, or right edge on any monitor. Includes a main-bar Pin button, global toggle shortcut, media keys, tray controls, and one-click in-app updates.</p>
           </div>
           <div class="feature">
             <h3>Volume normalization &amp; sleep timer</h3>
@@ -820,14 +820,14 @@
           <div class="panel">
             <h3>Cross-Platform Support</h3>
             <div class="pill-row">
-              <span class="pill">Windows 10 / 11</span>
-              <span class="pill">macOS 11+ (Apple Silicon &amp; Intel)</span>
-              <span class="pill">Linux AppImage &amp; .deb</span>
+              <span class="pill">Windows 10 / 11 (x64)</span>
+              <span class="pill">macOS 11+ (Apple Silicon)</span>
+              <span class="pill">Linux (.deb &amp; AppImage)</span>
             </div>
             <ul>
-              <li>Built with Electron + modern vanilla HTML/CSS/JS — fast startup and clean, auditable code.</li>
+              <li>Built with <strong>Tauri v2 + Rust</strong> — tiny ~5.8 MB installers, instant startup, and zero Electron bloat.</li>
               <li>Automated GitHub Actions matrix builds and publishes artifacts + <code>SHA256SUMS.txt</code> on every release tag.</li>
-              <li>Run from source on any OS with <code>npm install &amp;&amp; npm start</code>.</li>
+              <li>Run from source with <code>npm install &amp;&amp; npm run dev</code> (requires Rust + Tauri v2 CLI).</li>
             </ul>
           </div>
           <div class="panel">
@@ -954,6 +954,9 @@
         const macAsset = assets.find((a) => /^AUDNIX.*\.dmg$/i.test(a.name));
         const linAsset = assets.find((a) => /^AUDNIX.*\.deb$/i.test(a.name)) || assets.find((a) => /^AUDNIX.*\.AppImage$/i.test(a.name));
         const sums = assets.find((a) => /^SHA256SUMS\.txt$/i.test(a.name));
+        const winPortable = assets.find((a) => /portable\.exe$/i.test(a.name));
+        const winMsi = assets.find((a) => /\.msi$/i.test(a.name));
+        const linAppImg = assets.find((a) => /\.AppImage$/i.test(a.name));
         if (winAsset) {
           dlWin.href = winAsset.browser_download_url;
           document.getElementById("metaWin").textContent = `Setup · ${fmtSize(winAsset.size)}`;
@@ -965,6 +968,21 @@
         if (linAsset) {
           dlLinux.href = linAsset.browser_download_url;
           document.getElementById("metaLinux").textContent = `.deb · ${fmtSize(linAsset.size)}`;
+        }
+        if (winPortable) {
+          const el = document.getElementById("dlWinPortable");
+          el.href = winPortable.browser_download_url;
+          el.textContent = `Win Portable (${fmtSize(winPortable.size)})`;
+        }
+        if (winMsi) {
+          const el = document.getElementById("dlWinMsi");
+          el.href = winMsi.browser_download_url;
+          el.textContent = `Win MSI (${fmtSize(winMsi.size)})`;
+        }
+        if (linAppImg) {
+          const el = document.getElementById("dlLinuxAppImage");
+          el.href = linAppImg.browser_download_url;
+          el.textContent = `Linux AppImage (${fmtSize(linAppImg.size)})`;
         }
         if (sums) document.getElementById("checksumLink").href = sums.browser_download_url;
       } catch {}
