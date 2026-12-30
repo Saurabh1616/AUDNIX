@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AUDNIX — Frosted-glass music player at the edge of your screen</title>
+  <meta name="description" content="A minimal frosted-glass edge-notch music player for Windows, macOS, and Linux. Search any song, stream audio, build local playlists, and follow synced lyrics. Free and open source.">
+  <meta property="og:title" content="AUDNIX — Edge Music Player">
+  <meta property="og:description" content="Your music, tucked quietly at the edge of your screen. Free, open source, cross-platform for Windows, macOS, and Linux.">
+  <meta property="og:image" content="assets/audnix-hero.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="images/icon.png" type="image/png">
+  <style>
+    :root {
+      --bg: #07080d;
+      --bg-elev: #0f1119;
+      --surface: rgba(255, 255, 255, 0.038);
+      --surface-hover: rgba(255, 255, 255, 0.068);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f5f5fa;
+      --dim: #9fa6bd;
+      --accent: #e57a3d;
+      --accent-2: #a855f7;
+      --accent-bright: #ffb07c;
+      --accent-glow: rgba(229, 122, 61, 0.30);
+      --ok: #38c172;
+      --radius: 16px;
+      --sans: "Inter", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(920px 520px at 14% -4%, rgba(229, 122, 61, 0.22), transparent 60%),
+        radial-gradient(780px 460px at 88% 8%, rgba(168, 85, 247, 0.17), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img, video { max-width: 100%; display: block; }
+
+    .container {
+      width: min(1140px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    /* Nav */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(7, 8, 13, 0.76);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 64px;
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15.5px;
+      letter-spacing: 0.02em;
+    }
+    .nav-brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13.5px;
+      color: var(--dim);
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      padding: 7px 15px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent) 0%, #c85c2b 100%);
+      color: #fff !important;
+      font-weight: 600;
+      font-size: 13px;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .nav-cta:hover { filter: brightness(1.09); transform: translateY(-1px); }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 44px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      align-items: center;
+      gap: 44px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 12.5px;
+      color: var(--dim);
+      margin-bottom: 20px;
+    }
+    .eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 10px rgba(56, 193, 114, 0.7);
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(32px, 4.1vw, 46px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      font-weight: 780;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(110deg, #ffd1a9 0%, #f08448 48%, #c084fc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-copy {
+      margin: 18px 0 28px;
+      font-size: 16.5px;
+      color: var(--dim);
+      max-width: 52ch;
+    }
+
+    /* Downloads */
+    .downloads {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .dl-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      min-width: 0;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+    .dl-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-bright);
+      background: var(--surface-hover);
+    }
+    .dl-btn.primary {
+      background: linear-gradient(135deg, var(--accent) 0%, #b94f27 100%);
+      border-color: rgba(255, 200, 160, 0.35);
+      box-shadow: 0 12px 30px -10px var(--accent-glow);
+    }
+    .dl-btn.primary:hover {
+      filter: brightness(1.07);
+      box-shadow: 0 16px 36px -10px rgba(229, 122, 61, 0.45);
+    }
+    .dl-icon {
+      width: 19px;
+      height: 19px;
+      flex: 0 0 auto;
+    }
+    .dl-text { display: flex; flex-direction: column; line-height: 1.25; }
+    .dl-title { font-weight: 650; font-size: 14px; }
+    .dl-meta { font-size: 11.5px; opacity: 0.8; font-family: var(--mono); }
+    .rec-tag {
+      position: absolute;
+      top: -9px;
+      right: 12px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #fff;
+      color: #6b290b;
+      display: none;
+    }
+    .dl-btn.recommended .rec-tag { display: inline-block; }
+
+    .dl-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      font-size: 12.5px;
+      color: var(--dim);
+    }
+    .dl-sub a {
+      text-decoration: underline;
+      text-decoration-color: rgba(159, 166, 189, 0.45);
+      text-underline-offset: 3px;
+    }
+    .dl-sub a:hover { color: var(--text); }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 26px;
+      max-width: 470px;
+    }
+    .stat {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .stat-val { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+    .stat-lbl { font-size: 11.5px; color: var(--dim); }
+
+    .hero-frame {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      box-shadow: 0 32px 84px -24px rgba(0, 0, 0, 0.8), 0 0 80px -30px var(--accent-glow);
+    }
+    .hero-frame img { width: 100%; height: auto; }
+
+    /* Sections */
+    section { padding: 56px 0; }
+    .section-kicker {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent-bright);
+      margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: clamp(24px, 3vw, 34px);
+      letter-spacing: -0.025em;
+      margin: 0 0 10px;
+      font-weight: 700;
+    }
+    .section-lead {
+      margin: 0 0 28px;
+      color: var(--dim);
+      max-width: 62ch;
+      font-size: 15.5px;
+    }
+
+    /* Video */
+    .video-shell {
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #05060a;
+      box-shadow: 0 26px 70px -26px rgba(0, 0, 0, 0.85);
+    }
+    .video-shell video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #05060a;
+    }
+
+    /* Install Tabs */
+    .os-tabs {
+      display: inline-flex;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .os-tab {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--dim);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .os-tab.active {
+      background: rgba(229, 122, 61, 0.22);
+      color: #fff;
+      border: 1px solid rgba(255, 176, 124, 0.28);
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .steps[hidden] { display: none; }
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(229, 122, 61, 0.18);
+      color: var(--accent-bright);
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .step h3 { margin: 0 0 6px; font-size: 15.5px; }
+    .step p { margin: 0; font-size: 13.5px; color: var(--dim); }
+    .step code {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    /* Showcase */
+    .promo-grid { display: grid; gap: 22px; }
+    .promo-card {
+      margin: 0;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+    }
+    .promo-card img { width: 100%; height: auto; }
+    .promo-card figcaption {
+      padding: 13px 18px;
+      font-size: 13.5px;
+      color: var(--dim);
+      border-top: 1px solid var(--border);
+    }
+
+    .shots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: 22px;
+    }
+    .shot {
+      margin: 0;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      display: flex;
+      flex-direction: column;
+    }
+    .shot-img {
+      padding: 16px;
+      display: grid;
+      place-items: center;
+      background: #0a0c12;
+      flex: 1;
+    }
+    .shot-img img {
+      max-height: 360px;
+      width: auto;
+      border-radius: 14px;
+    }
+    .shot figcaption {
+      padding: 11px 14px;
+      font-size: 12.5px;
+      color: var(--dim);
+      border-top: 1px solid var(--border);
+    }
+
+    /* Features */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .feature {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .feature h3 { margin: 0 0 6px; font-size: 15.5px; }
+    .feature p { margin: 0; font-size: 13.5px; color: var(--dim); }
+
+    /* Two-col Panels */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    .panel h3 { margin: 0 0 12px; font-size: 16px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(229, 122, 61, 0.16);
+      border: 1px solid rgba(255, 176, 124, 0.25);
+      color: #ffd8bd;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .panel ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--dim);
+      font-size: 13.5px;
+    }
+    .panel li { margin-bottom: 6px; }
+    .panel li strong { color: var(--text); }
+    .panel code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--text);
+    }
+
+    /* Support */
+    .support-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+      align-items: stretch;
+    }
+    .support-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .support-card h3 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .support-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 193, 114, 0.14);
+      border: 1px solid rgba(56, 193, 114, 0.3);
+      color: #8be7b0;
+    }
+    .support-card p { margin: 0; font-size: 13.5px; color: var(--dim); }
+    .upi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+    .qr-frame {
+      flex: 0 0 auto;
+      padding: 10px;
+      border-radius: 14px;
+      background: #ffffff;
+      box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.85);
+    }
+    .qr-frame img { width: 156px; height: 156px; }
+    .upi-details {
+      flex: 1 1 190px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .upi-copy-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px 9px 13px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-strong);
+      font-family: var(--mono);
+      font-size: 13.5px;
+    }
+    .copy-btn {
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: rgba(229, 122, 61, 0.22);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 8px;
+    }
+    .copy-btn:hover { background: rgba(229, 122, 61, 0.36); }
+    .support-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .support-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-hover);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .support-btn:hover { transform: translateY(-1px); border-color: var(--accent-bright); }
+    .support-btn.primary {
+      background: linear-gradient(135deg, var(--accent) 0%, #b94f27 100%);
+      border-color: rgba(255, 200, 160, 0.35);
+      color: #fff;
+    }
+    .support-note { font-size: 12px; color: var(--dim); margin-top: auto; }
+    .support-note a { text-decoration: underline; text-underline-offset: 3px; }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 44px;
+      font-size: 13px;
+      color: var(--dim);
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; padding-top: 40px; }
+      .downloads { grid-template-columns: 1fr; }
+      .nav-links a:not(.nav-cta) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="container nav-inner">
+      <a class="nav-brand" href="#top">
+        <img src="images/icon.png" alt="AUDNIX icon">
+        <span>AUDNIX</span>
+      </a>
+      <div class="nav-links">
+        <a href="#demo">Demo</a>
+        <a href="#install">Install</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#features">Features</a>
+        <a href="#support">Sponsor</a>
+        <a href="https://github.com/Saurabh1616/AUDNIX" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-cta" href="#download">Download</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="top">
+    <div class="container">
+      <section class="hero" id="download">
+        <div>
+          <div class="eyebrow">
+            <span class="dot"></span>
+            <span id="releaseBadge">v1.0.0 · Windows · macOS · Linux</span>
+          </div>
+          <h1>Your music, tucked into<br><span class="grad">the edge of your screen.</span></h1>
+          <p class="hero-copy">
+            Hover the edge notch. Search any song. Get back to what you were doing. AUDNIX is a sleek, adaptive frosted-glass music player with synced lyrics, local playlists, and zero account required — built by Saurabh Rajpoot.
+          </p>
+
+          <div class="downloads">
+            <a class="dl-btn primary" id="dlWin" href="https://github.com/Saurabh1616/AUDNIX/releases/latest">
+              <span class="rec-tag">Recommended</span>
+              <svg class="dl-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.6 4.4v7.1H3V5.5Zm8.5-1.2L21 3v8.5h-9.5V4.3ZM3 12.5h7.6v7.1L3 18.5v-6Zm8.5 0H21V21l-9.5-1.3v-7.2Z"/></svg>
+              <span class="dl-text">
+                <span class="dl-title">Windows</span>
+                <span class="dl-meta" id="metaWin">x64 / ARM64 · .exe</span>
+              </span>
+            </a>
+
+            <a class="dl-btn" id="dlMac" href="https://github.com/Saurabh1616/AUDNIX/releases/latest">
+              <span class="rec-tag">Recommended</span>
+              <svg class="dl-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.6-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2-1.5 2.5-.4 6.2 1 8.2.7 1 1.5 2.1 2.6 2 1 0 1.4-.7 2.7-.7 1.3 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.2-2.4-.1 0-2.3-.9-2.3-3.1ZM14.4 6.2c.6-.7 1-1.7.9-2.7-.8 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 1.9-.5 2.5-1.2Z"/></svg>
+              <span class="dl-text">
+                <span class="dl-title">macOS</span>
+                <span class="dl-meta" id="metaMac">Apple Silicon &amp; Intel</span>
+              </span>
+            </a>
+
+            <a class="dl-btn" id="dlLinux" href="https://github.com/Saurabh1616/AUDNIX/releases/latest">
+              <span class="rec-tag">Recommended</span>
+              <svg class="dl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              <span class="dl-text">
+                <span class="dl-title">Linux</span>
+                <span class="dl-meta" id="metaLinux">.AppImage · .deb · .tar.gz</span>
+              </span>
+            </a>
+          </div>
+
+          <div class="dl-sub">
+            <span>Windows 10/11 · macOS 11+ · Linux</span>
+            <span>·</span>
+            <a id="releaseNotesLink" href="https://github.com/Saurabh1616/AUDNIX/releases" target="_blank" rel="noopener">All releases</a>
+            <span>·</span>
+            <a href="https://github.com/Saurabh1616/AUDNIX" target="_blank" rel="noopener">MIT Open Source</a>
+          </div>
+
+          <div class="stats-strip">
+            <div class="stat">
+              <div class="stat-val" id="statOS">3 OSes</div>
+              <div class="stat-lbl">Win · Mac · Linux</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val" id="statVersion">v1.0.0</div>
+              <div class="stat-lbl">Latest version</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">0 Accounts</div>
+              <div class="stat-lbl">100% local library</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-frame">
+            <img src="assets/audnix-hero.png" alt="AUDNIX frosted-glass edge music player docked at the side of the screen">
+          </div>
+        </div>
+      </section>
+
+      <section id="demo">
+        <div class="section-kicker">Video Tour</div>
+        <h2 class="section-title">See AUDNIX in action</h2>
+        <p class="section-lead">Watch the notch expand into frosted glass, shift colors with every album cover, glide through synced lyrics, search tracks, manage the queue, and dock on any screen edge.</p>
+        <div class="video-shell">
+          <video controls preload="metadata" poster="assets/audnix-hero.png" playsinline autoplay muted loop>
+            <source src="assets/audnix-demo.mp4" type="video/mp4">
+            Your browser does not support embedded video. <a href="assets/audnix-demo.mp4">Download the demo video</a>.
+          </video>
+        </div>
+      </section>
+
+      <section id="install">
+        <div class="section-kicker">Quick Setup</div>
+        <h2 class="section-title">Up and running in seconds</h2>
+        <p class="section-lead">Native packages for every major desktop OS — built automatically via GitHub Actions with SHA-256 checksums.</p>
+
+        <div class="os-tabs" role="tablist">
+          <button type="button" class="os-tab active" data-os="win">Windows</button>
+          <button type="button" class="os-tab" data-os="mac">macOS</button>
+          <button type="button" class="os-tab" data-os="linux">Linux</button>
+        </div>
+
+        <div class="steps" data-os-panel="win">
+          <div class="step">
+            <div class="step-num">1</div>
+            <h3>Download for Windows</h3>
+            <p>Grab the <code>nsis</code> installer or portable <code>.exe</code> for x64 (Intel/AMD) or ARM64 (Snapdragon).</p>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <h3>Run it</h3>
+            <p>If SmartScreen shows a warning on an unsigned build, click <strong>More info › Run anyway</strong>.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <h3>Hover the edge notch</h3>
+            <p>Move your cursor to the black notch on the right edge (or press <code>Ctrl+Shift+A</code>) to open the player.</p>
+          </div>
+        </div>
+
+        <div class="steps" data-os-panel="mac" hidden>
+          <div class="step">
+            <div class="step-num">1</div>
+            <h3>Download DMG or ZIP</h3>
+            <p>Pick <code>arm64</code> for Apple Silicon (M1–M4) or <code>x64</code> for Intel Macs, then drag AUDNIX to Applications.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <h3>Allow on first launch</h3>
+            <p>In <strong>System Settings › Privacy &amp; Security</strong>, click <strong>Open Anyway</strong> once for the downloaded build.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <h3>Dock anywhere</h3>
+            <p>Drag the notch to the left, top, or right edge — or toggle it from anywhere using <code>Cmd+Shift+A</code>.</p>
+          </div>
+        </div>
+
+        <div class="steps" data-os-panel="linux" hidden>
+          <div class="step">
+            <div class="step-num">1</div>
+            <h3>Choose AppImage or .deb</h3>
+            <p>Works on Ubuntu, Debian, Fedora, Arch, and most X11 / Wayland desktop environments.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <h3>Make executable / install</h3>
+            <p>Run <code>chmod +x AUDNIX-*.AppImage && ./AUDNIX-*.AppImage</code> or <code>sudo dpkg -i AUDNIX-*.deb</code>.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <h3>Global controls</h3>
+            <p>Use hardware media keys, system tray controls, or <code>Ctrl+Shift+A</code> to summon AUDNIX over any workspace.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="screenshots">
+        <div class="section-kicker">Showcase</div>
+        <h2 class="section-title">Crafted to blend into your desktop</h2>
+        <p class="section-lead">Frosted glass that adopts the colors of each album cover, with six seamless views and dockable notch placement on left, top, or right edges.</p>
+
+        <div class="promo-grid">
+          <figure class="promo-card">
+            <img src="assets/audnix-pages.png" loading="lazy" alt="All six views of AUDNIX: Now Playing, Big Cover, Synced Lyrics, Search, Queue, and Library">
+            <figcaption>Six cohesive views — Now Playing, full-bleed Big Cover, scrolling Synced Lyrics, Search, draggable Queue, and local Library.</figcaption>
+          </figure>
+          <figure class="promo-card">
+            <img src="assets/audnix-sides.png" loading="lazy" alt="AUDNIX docked on the left, top, and right edges of a desktop wallpaper">
+            <figcaption>Put it on any side — drag the notch seamlessly between the left, top, or right edge of any connected monitor.</figcaption>
+          </figure>
+        </div>
+
+        <div class="shots-grid">
+          <figure class="shot">
+            <div class="shot-img"><img src="assets/audnix-now-playing.png" loading="lazy" alt="AUDNIX Now Playing view"></div>
+            <figcaption>Adaptive amber frosted glass in classic Now Playing mode.</figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-img"><img src="assets/audnix-big-cover.png" loading="lazy" alt="AUDNIX Big Cover mode"></div>
+            <figcaption>Click the artwork to expand into edge-to-edge Big Cover mode.</figcaption>
+          </figure>
+          <figure class="shot">
+            <div class="shot-img"><img src="assets/audnix-lyrics.png" loading="lazy" alt="AUDNIX Synced Lyrics view"></div>
+            <figcaption>Time-synced lyrics with click-to-seek and top-notch ticker.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="section-kicker">Capabilities</div>
+        <h2 class="section-title">Quiet when you work, rich when you listen</h2>
+        <p class="section-lead">Every detail is designed to stay out of the way until you hover or call the shortcut.</p>
+        <div class="features">
+          <div class="feature">
+            <h3>Adaptive frosted glass</h3>
+            <p>Real-time canvas color extraction tints the glass player, progress bar, and spectrum equalizer to match the current album cover — or lock your own accent swatch.</p>
+          </div>
+          <div class="feature">
+            <h3>Synced lyrics &amp; ticker</h3>
+            <p>Time-aligned lyrics powered by LRCLIB scroll smoothly as each track plays. Click any line to jump straight there, or display the active line right inside the top notch.</p>
+          </div>
+          <div class="feature">
+            <h3>Smart search &amp; links</h3>
+            <p>Search songs, artists, and albums with live type-ahead suggestions — or paste any YouTube / YouTube Music link directly into the header bar.</p>
+          </div>
+          <div class="feature">
+            <h3>Local library &amp; backups</h3>
+            <p>Liked songs, saved artists, custom playlists, play history, and playback queue live in JSON files on your computer with one-click export/import backup.</p>
+          </div>
+          <div class="feature">
+            <h3>Drag-to-dock &amp; hotkeys</h3>
+            <p>Drag the notch to the left, top, or right edge on any monitor. Supports global toggle shortcut, hardware media keys, pin mode, and tray controls.</p>
+          </div>
+          <div class="feature">
+            <h3>Volume normalization &amp; sleep timer</h3>
+            <p>Evening out quiet tracks, selectable crossfade duration, audio output device switcher, and a gentle fade-out sleep timer built right in.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="two-col">
+          <div class="panel">
+            <h3>Cross-Platform Support</h3>
+            <div class="pill-row">
+              <span class="pill">Windows 10 / 11</span>
+              <span class="pill">macOS 11+ (Apple Silicon &amp; Intel)</span>
+              <span class="pill">Linux AppImage &amp; .deb</span>
+            </div>
+            <ul>
+              <li>Built with Electron + modern vanilla HTML/CSS/JS — fast startup and clean, auditable code.</li>
+              <li>Automated GitHub Actions matrix builds and publishes artifacts + <code>SHA256SUMS.txt</code> on every release tag.</li>
+              <li>Run from source on any OS with <code>npm install &amp;&amp; npm start</code>.</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>Privacy &amp; Data</h3>
+            <ul>
+              <li><strong>No account or tracking:</strong> zero analytics, zero telemetry, zero ads.</li>
+              <li><strong>Local storage:</strong> settings, playlists, history, and session live in your OS app-data folder with automatic <code>.bak</code> safety copies.</li>
+              <li><strong>Audio streaming:</strong> streamed directly to memory through a local loopback range proxy — never saved to disk.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="support">
+        <div class="section-kicker">Support</div>
+        <h2 class="section-title">Support AUDNIX</h2>
+        <p class="section-lead">AUDNIX is free and open source under MIT. If it makes listening on your desktop a little nicer, you can support ongoing development directly.</p>
+        <div class="support-grid">
+          <div class="support-card">
+            <div>
+              <h3>UPI (India) <span class="support-tag">0% fee</span></h3>
+              <p>Scan with any UPI app or copy the UPI ID below. Every rupee goes directly to the maintainer.</p>
+            </div>
+            <div class="upi-row">
+              <div class="qr-frame">
+                <img src="images/upi-qr.png" width="156" height="156" loading="lazy" alt="UPI QR code for dinosaur08@slc">
+              </div>
+              <div class="upi-details">
+                <div class="upi-copy-box">
+                  <span id="upiId">dinosaur08@slc</span>
+                  <button type="button" class="copy-btn" id="copyUpiBtn">Copy</button>
+                </div>
+                <div class="support-actions">
+                  <a class="support-btn primary" href="upi://pay?pa=dinosaur08@slc&amp;pn=Saurabh%20Rajpoot&amp;cu=INR&amp;tn=Support%20AUDNIX">Open UPI app</a>
+                </div>
+                <p class="support-note">Works with Google Pay, PhonePe, Paytm, BHIM, slice, and any UPI app.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="support-card">
+            <div>
+              <h3>GitHub Sponsors &amp; more</h3>
+              <p>Outside India or prefer using GitHub? Starring the repository, sharing feedback, or filing bug reports helps a ton too.</p>
+            </div>
+            <div class="support-actions">
+              <a class="support-btn primary" href="https://github.com/sponsors/Saurabh1616" target="_blank" rel="noopener">GitHub Sponsors</a>
+              <a class="support-btn" href="https://github.com/Saurabh1616/AUDNIX" target="_blank" rel="noopener">Star on GitHub</a>
+            </div>
+            <p class="support-note">Created &amp; maintained by <strong>Saurabh Rajpoot</strong> (<a href="https://github.com/Saurabh1616" target="_blank" rel="noopener">@Saurabh1616</a>) — also check out <a href="https://saurabh1616.github.io/Amplura-Windows/" target="_blank" rel="noopener">Amplura for Windows</a>.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© 2026 Saurabh Rajpoot · AUDNIX · MIT License</span>
+      <div class="footer-links">
+        <a href="https://github.com/Saurabh1616/AUDNIX" target="_blank" rel="noopener">Source Code</a>
+        <a href="https://github.com/Saurabh1616/AUDNIX/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Saurabh1616/AUDNIX/issues" target="_blank" rel="noopener">Report an Issue</a>
+        <a href="#support">Sponsor</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const REPO = "Saurabh1616/AUDNIX";
+
+    // Highlight user's current OS button automatically
+    const ua = navigator.userAgent || "";
+    const dlWin = document.getElementById("dlWin");
+    const dlMac = document.getElementById("dlMac");
+    const dlLinux = document.getElementById("dlLinux");
+    [dlWin, dlMac, dlLinux].forEach((b) => b.classList.remove("primary", "recommended"));
+    if (/Mac OS X|Macintosh/i.test(ua)) {
+      dlMac.classList.add("primary", "recommended");
+      selectOsTab("mac");
+    } else if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
+      dlLinux.classList.add("primary", "recommended");
+      selectOsTab("linux");
+    } else {
+      dlWin.classList.add("primary", "recommended");
+      selectOsTab("win");
+    }
+
+    function selectOsTab(os) {
+      document.querySelectorAll(".os-tab").forEach((t) => {
+        t.classList.toggle("active", t.dataset.os === os);
+      });
+      document.querySelectorAll("[data-os-panel]").forEach((p) => {
+        p.hidden = p.dataset.osPanel !== os;
+      });
+    }
+    document.querySelectorAll(".os-tab").forEach((tab) => {
+      tab.addEventListener("click", () => selectOsTab(tab.dataset.os));
+    });
+
+    // Fetch latest release info from GitHub API
+    (async () => {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+          headers: { Accept: "application/vnd.github+json" },
+        });
+        if (!res.ok) return;
+        const rel = await res.json();
+        const tag = rel.tag_name || "v1.0.0";
+        const date = (rel.published_at || "").slice(0, 10);
+        document.getElementById("releaseBadge").textContent = `${tag} · ${date} · Win · Mac · Linux`;
+        document.getElementById("statVersion").textContent = tag;
+        document.getElementById("releaseNotesLink").href = rel.html_url || `https://github.com/${REPO}/releases`;
+        const assets = rel.assets || [];
+        const winAsset = assets.find((a) => /\.exe$/i.test(a.name));
+        const macAsset = assets.find((a) => /\.dmg$/i.test(a.name));
+        const linAsset = assets.find((a) => /\.AppImage$/i.test(a.name));
+        if (winAsset) dlWin.href = winAsset.browser_download_url;
+        if (macAsset) dlMac.href = macAsset.browser_download_url;
+        if (linAsset) dlLinux.href = linAsset.browser_download_url;
+      } catch {}
+    })();
+
+    // Copy UPI ID
+    const copyBtn = document.getElementById("copyUpiBtn");
+    copyBtn?.addEventListener("click", async () => {
+      const upi = document.getElementById("upiId").textContent.trim();
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(upi);
+        copied = true;
+      } catch {}
+      copyBtn.textContent = copied ? "Copied!" : "Copy failed";
+      setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+    });
+  </script>
+</body>
+</html>

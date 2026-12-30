@@ -1,0 +1,128 @@
+{
+  "name": "audnix",
+  "productName": "AUDNIX",
+  "version": "1.0.0",
+  "description": "A minimal frosted-glass music player that lives at the edge of your screen. Search, stream, build playlists, and follow synced lyrics on Windows, macOS, and Linux.",
+  "main": "src/main/main.js",
+  "author": {
+    "name": "Saurabh Rajpoot",
+    "email": "sprsaurabh4444@gmail.com",
+    "url": "https://github.com/Saurabh1616"
+  },
+  "license": "MIT",
+  "homepage": "https://saurabh1616.github.io/AUDNIX/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Saurabh1616/AUDNIX.git"
+  },
+  "keywords": [
+    "music-player",
+    "electron",
+    "cross-platform",
+    "lyrics",
+    "notch",
+    "glassmorphism",
+    "windows",
+    "macos",
+    "linux"
+  ],
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "demo": "electron . --demo",
+    "icons": "node scripts/generate-icons.mjs",
+    "showcase": "node scripts/capture-showcase.mjs",
+    "build": "electron-builder",
+    "build:win": "electron-builder --win --x64 --arm64",
+    "build:mac": "electron-builder --mac --x64 --arm64",
+    "build:linux": "electron-builder --linux AppImage deb tar.gz",
+    "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/store.js && node --check src/main/ytmusic.js && node --check src/main/proxy.js && node --check src/renderer/js/color.js && node --check src/renderer/js/audio.js && node --check src/renderer/js/demo-data.js && node --check src/renderer/js/app.js"
+  },
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "dev.saurabh1616.audnix",
+    "productName": "AUDNIX",
+    "copyright": "Copyright © 2026 Saurabh Rajpoot",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**/*",
+      "assets/icons/**/*",
+      "package.json"
+    ],
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Saurabh1616",
+        "repo": "AUDNIX"
+      }
+    ],
+    "win": {
+      "icon": "assets/icons/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64", "arm64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64", "arm64"]
+        }
+      ],
+      "artifactName": "AUDNIX-${os}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AUDNIX"
+    },
+    "mac": {
+      "icon": "assets/icons/icon.png",
+      "category": "public.app-category.music",
+      "darkModeSupport": true,
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSHighResolutionCapable": true
+      },
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["arm64", "x64"]
+        }
+      ],
+      "artifactName": "AUDNIX-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "icon": "assets/icons/icon.png",
+      "category": "AudioVideo;Audio;Player;",
+      "maintainer": "Saurabh Rajpoot <sprsaurabh4444@gmail.com>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64", "arm64"]
+        },
+        {
+          "target": "deb",
+          "arch": ["x64", "arm64"]
+        },
+        {
+          "target": "tar.gz",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "AUDNIX-linux-${arch}.${ext}"
+    }
+  }
+}
