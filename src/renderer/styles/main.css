@@ -59,77 +59,78 @@ button {
 }
 
 /* =========================================================
-   COLLAPSED EDGE NOTCH PILL
+   COLLAPSED EDGE NOTCH PILL (ultra-slim!)
    ========================================================= */
 #notch {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #050507;
+  background: #060608;
   box-shadow:
-    0 14px 34px rgba(0, 0, 0, 0.52),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
-  padding: 10px;
-  gap: 12px;
+    0 10px 26px rgba(0, 0, 0, 0.56),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  padding: 6px;
+  gap: 8px;
+  -webkit-app-region: no-drag;
 }
 
 body[data-mode="collapsed"] #player { display: none; }
 body[data-mode="expanded"] #notch { display: none; }
 
-/* Right edge vertical pill */
+/* Right edge slim vertical pill */
 body[data-edge="right"] #stage {
   justify-content: flex-end;
   padding-right: 0;
 }
 body[data-edge="right"][data-mode="collapsed"] #notch {
   flex-direction: column;
-  width: 58px;
-  min-height: 176px;
-  border-radius: 20px 0 0 20px;
-  padding: 12px 9px 14px;
+  width: 38px;
+  height: 126px;
+  border-radius: 15px 0 0 15px;
+  padding: 8px 6px 10px;
 }
 
-/* Left edge vertical pill */
+/* Left edge slim vertical pill */
 body[data-edge="left"] #stage {
   justify-content: flex-start;
   padding-left: 0;
 }
 body[data-edge="left"][data-mode="collapsed"] #notch {
   flex-direction: column;
-  width: 58px;
-  min-height: 176px;
-  border-radius: 0 20px 20px 0;
-  padding: 12px 9px 14px;
+  width: 38px;
+  height: 126px;
+  border-radius: 0 15px 15px 0;
+  padding: 8px 6px 10px;
 }
 
-/* Top edge horizontal pill */
+/* Top edge slim horizontal pill */
 body[data-edge="top"] #stage {
   align-items: flex-start;
   padding-top: 0;
 }
 body[data-edge="top"][data-mode="collapsed"] #notch {
   flex-direction: row;
-  height: 52px;
-  min-width: 196px;
-  max-width: 300px;
-  border-radius: 0 0 20px 20px;
-  padding: 8px 14px;
+  height: 36px;
+  min-width: 148px;
+  max-width: 248px;
+  border-radius: 0 0 14px 14px;
+  padding: 5px 11px;
 }
 
 #notch:hover {
-  transform: scale(1.025);
+  transform: scale(1.03);
 }
 
 .notch-cover-wrap {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
   overflow: hidden;
   flex-shrink: 0;
   background: #1a1b24;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 .notch-cover-wrap img {
   width: 100%;
@@ -139,13 +140,13 @@ body[data-edge="top"][data-mode="collapsed"] #notch {
 }
 
 .notch-lyric {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.9);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 150px;
+  max-width: 145px;
   flex: 1;
   text-align: left;
 }
@@ -158,29 +159,22 @@ body[data-edge="right"] .notch-lyric {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  height: 22px;
+  gap: 2.5px;
+  height: 16px;
   flex-shrink: 0;
 }
 .eq-bars span {
   display: block;
-  width: 3.5px;
+  width: 2.5px;
   border-radius: 999px;
   background: linear-gradient(to top, var(--accent), #ffd8b5);
-  height: 6px;
+  height: 5px;
   transition: height 0.08s ease;
 }
 
-/* Fallback idle animation when analyser is silent */
-.eq-bars.animating span:nth-child(1) { animation: bar 0.9s ease-in-out infinite 0.0s; }
-.eq-bars.animating span:nth-child(2) { animation: bar 0.72s ease-in-out infinite 0.16s; }
-.eq-bars.animating span:nth-child(3) { animation: bar 0.84s ease-in-out infinite 0.08s; }
-.eq-bars.animating span:nth-child(4) { animation: bar 0.68s ease-in-out infinite 0.24s; }
-.eq-bars.animating span:nth-child(5) { animation: bar 0.95s ease-in-out infinite 0.12s; }
-
 @keyframes bar {
-  0%, 100% { height: 5px; }
-  50% { height: 20px; }
+  0%, 100% { height: 4px; }
+  50% { height: 15px; }
 }
 
 /* =========================================================
@@ -1155,3 +1149,58 @@ body[data-bigcover="true"][data-view="now"] .big-only {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
 }
+
+/* Live Spotify / System Media sync badge + online chips */
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(29, 185, 84, 0.20);
+  border: 1px solid rgba(29, 185, 84, 0.45);
+  color: #9df3b9;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.sync-badge .s-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #1db954;
+}
+
+.mood-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scrollbar-width: none;
+}
+.mood-chips::-webkit-scrollbar { display: none; }
+.mood-chip {
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.85);
+}
+.mood-chip:hover { background: rgba(255, 255, 255, 0.16); }
+.mood-chip.active {
+  background: #fff;
+  color: #16141a;
+  border-color: #fff;
+}
+
+.eq-bars.animating span:nth-child(1) { animation: bar 0.9s ease-in-out infinite 0.0s; }
+.eq-bars.animating span:nth-child(2) { animation: bar 0.72s ease-in-out infinite 0.16s; }
+.eq-bars.animating span:nth-child(3) { animation: bar 0.84s ease-in-out infinite 0.08s; }
+.eq-bars.animating span:nth-child(4) { animation: bar 0.68s ease-in-out infinite 0.24s; }
+.eq-bars.animating span:nth-child(5) { animation: bar 0.95s ease-in-out infinite 0.12s; }

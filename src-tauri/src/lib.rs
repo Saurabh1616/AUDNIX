@@ -1,0 +1,498 @@
+mod media_sync;
+mod proxy;
+mod store;
+mod ytmusic;
+
+use proxy::StreamProxy;
+use serde_json::{json, Value};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+use store::{AppStore, Settings};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
+use tauri_plugin_autostart::ManagerExt as AutostartExt;
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_shell::ShellExt;
+use tokio::sync::Mutex as AsyncMutex;
+
+// Sleek, slim edge-notch dimensions (no more chunky bar!)
+const NOTCH_THIN_V: f64 = 46.0;
+const NOTCH_LONG_V: f64 = 138.0;
+const NOTCH_THIN_H: f64 = 44.0;
+const NOTCH_LONG_H: f64 = 258.0;
+const EXPANDED_W: f64 = 372.0;
+const EXPANDED_H: f64 = 496.0;
+
+struct AppState {
+    store: Arc<AppStore>,
+    proxy: Arc<AsyncMutex<Option<StreamProxy>>>,
+    expanded: AtomicBool,
+}
+
+fn apply_bounds(win: &WebviewWindow, store: &AppStore, expanded: bool) {
+    let s = store.settings.lock().unwrap().clone();
+    let edge = s.edge.as_str();
+    let offset = s.edge_offset.clamp(0.06, 0.94);
+
+    let (w, h) = if !expanded {
+        if edge == "top" {
+            (NOTCH_LONG_H, NOTCH_THIN_H)
+        } else {
+            (NOTCH_THIN_V, NOTCH_LONG_V)
+        }
+    } else {
+        (EXPANDED_W, EXPANDED_H)
+    };
+
+    let monitor = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| win.primary_monitor().ok().flatten());
+
+    let (sx, sy, sw, sh, scale) = if let Some(m) = monitor {
+        let sc = m.scale_factor();
+        let pos = m.position();
+        let sz = m.size();
+        (
+            pos.x as f64 / sc,
+            pos.y as f64 / sc,
+            sz.width as f64 / sc,
+            sz.height as f64 / sc,
+            sc,
+        )
+    } else {
+        (0.0, 0.0, 1920.0, 1080.0, 1.0)
+    };
+    let _ = scale;
+
+    let (x, y) = if edge == "top" {
+        let px = (sx + (sw - w) * offset).clamp(sx, sx + (sw - w).max(0.0));
+        (px, sy)
+    } else {
+        let py = (sy + (sh - h) * offset).clamp(sy, sy + (sh - h).max(0.0));
+        let px = if edge == "left" { sx } else { sx + sw - w };
+        (px, py)
+    };
+
+    let _ = win.set_title("");
+    let _ = win.set_size(LogicalSize::new(w, h));
+    let _ = win.set_position(LogicalPosition::new(x, y));
+}
+
+#[tauri::command]
+fn state_get(state: tauri::State<'_, AppState>) -> Value {
+    state.store.get_all()
+}
+
+#[tauri::command]
+fn settings_update(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    patch: Value,
+) -> Settings {
+    let prev = state.store.settings.lock().unwrap().clone();
+    let next = state.store.update_settings(patch);
+    if prev.edge != next.edge || (prev.edge_offset - next.edge_offset).abs() > 0.001 {
+        if let Some(win) = app.get_webview_window("main") {
+            apply_bounds(&win, &state.store, state.expanded.load(Ordering::Relaxed));
+        }
+    }
+    if prev.launch_at_login != next.launch_at_login {
+        let auto = app.autolaunch();
+        if next.launch_at_login {
+            let _ = auto.enable();
+        } else {
+            let _ = auto.disable();
+        }
+    }
+    next
+}
+
+#[tauri::command]
+fn library_save(state: tauri::State<'_, AppState>, lib: Value) -> Value {
+    state.store.save_library(lib)
+}
+
+#[tauri::command]
+fn history_save(state: tauri::State<'_, AppState>, hist: Value) -> Value {
+    state.store.save_history(hist)
+}
+
+#[tauri::command]
+fn session_save(state: tauri::State<'_, AppState>, sess: Value) -> Value {
+    state.store.save_session(sess)
+}
+
+#[tauri::command]
+async fn library_export(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<Value, String> {
+    let file = app
+        .dialog()
+        .file()
+        .set_file_name("audnix-library.json")
+        .add_filter("JSON", &["json"])
+        .blocking_save_file();
+    match file {
+        Some(path) => {
+            state.store.export_library(&path.to_string())?;
+            Ok(json!({ "ok": true, "path": path.to_string() }))
+        }
+        None => Ok(json!({ "ok": false })),
+    }
+}
+
+#[tauri::command]
+async fn library_import(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<Value, String> {
+    let file = app
+        .dialog()
+        .file()
+        .add_filter("JSON", &["json"])
+        .blocking_pick_file();
+    match file {
+        Some(path) => {
+            let lib = state.store.import_library(&path.to_string())?;
+            Ok(json!({ "ok": true, "library": lib }))
+        }
+        None => Ok(json!({ "ok": false })),
+    }
+}
+
+#[tauri::command]
+fn window_set_expanded(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    expanded: bool,
+) -> Value {
+    state.expanded.store(expanded, Ordering::Relaxed);
+    if let Some(win) = app.get_webview_window("main") {
+        // Never force focus on hover — prevents Windows DWM title-bar flash!
+        apply_bounds(&win, &state.store, expanded);
+    }
+    json!({ "expanded": expanded })
+}
+
+#[tauri::command]
+fn window_set_edge(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    edge: String,
+    offset: Option<f64>,
+) -> Value {
+    let mut patch = json!({ "edge": edge });
+    if let Some(off) = offset {
+        patch["edgeOffset"] = json!(off.clamp(0.06, 0.94));
+    }
+    let next = state.store.update_settings(patch);
+    if let Some(win) = app.get_webview_window("main") {
+        apply_bounds(&win, &state.store, state.expanded.load(Ordering::Relaxed));
+    }
+    let _ = app.emit(
+        "window:edgeChanged",
+        json!({ "edge": next.edge, "offset": next.edge_offset }),
+    );
+    json!({ "edge": next.edge, "offset": next.edge_offset })
+}
+
+#[tauri::command]
+fn window_drag_move(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    screen_x: f64,
+    screen_y: f64,
+) {
+    let win = match app.get_webview_window("main") {
+        Some(w) => w,
+        None => return,
+    };
+    let monitor = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| win.primary_monitor().ok().flatten());
+    let (sx, sy, sw, sh) = if let Some(m) = monitor {
+        let sc = m.scale_factor();
+        let p = m.position();
+        let sz = m.size();
+        (
+            p.x as f64 / sc,
+            p.y as f64 / sc,
+            sz.width as f64 / sc,
+            sz.height as f64 / sc,
+        )
+    } else {
+        (0.0, 0.0, 1920.0, 1080.0)
+    };
+
+    let rel_x = ((screen_x - sx) / sw).clamp(0.0, 1.0);
+    let rel_y = ((screen_y - sy) / sh).clamp(0.0, 1.0);
+    let (edge, offset) = if rel_y < 0.14 && rel_x > 0.12 && rel_x < 0.88 {
+        ("top", rel_x)
+    } else if rel_x < 0.5 {
+        ("left", rel_y)
+    } else {
+        ("right", rel_y)
+    };
+    let next = state
+        .store
+        .update_settings(json!({ "edge": edge, "edgeOffset": offset.clamp(0.06, 0.94) }));
+    apply_bounds(&win, &state.store, state.expanded.load(Ordering::Relaxed));
+    let _ = app.emit(
+        "window:edgeChanged",
+        json!({ "edge": next.edge, "offset": next.edge_offset }),
+    );
+}
+
+#[tauri::command]
+async fn yt_search(query: String) -> Result<ytmusic::SearchResponse, String> {
+    ytmusic::search(&query).await
+}
+
+#[tauri::command]
+async fn yt_suggestions(query: String) -> Vec<String> {
+    ytmusic::get_suggestions(&query).await
+}
+
+#[tauri::command]
+async fn yt_explore(category: String) -> Result<Vec<ytmusic::Track>, String> {
+    ytmusic::get_explore(&category).await
+}
+
+#[tauri::command]
+async fn yt_stream(
+    state: tauri::State<'_, AppState>,
+    video_id: String,
+) -> Result<Value, String> {
+    let info = ytmusic::resolve_stream(&video_id).await?;
+    let guard = state.proxy.lock().await;
+    let proxy = guard
+        .as_ref()
+        .ok_or_else(|| "Stream proxy not ready".to_string())?;
+    let local_url = proxy
+        .register(info.url.clone(), info.mime_type.clone(), info.user_agent.clone())
+        .await;
+    Ok(json!({
+        "localUrl": local_url,
+        "mimeType": info.mime_type,
+        "loudnessDb": info.loudness_db,
+        "durationSec": info.duration_sec,
+    }))
+}
+
+#[tauri::command]
+async fn yt_related(video_id: String) -> Vec<ytmusic::Track> {
+    ytmusic::get_related(&video_id).await
+}
+
+#[tauri::command]
+async fn yt_lyrics(title: String, artist: String, duration_sec: u64) -> ytmusic::LyricsResponse {
+    ytmusic::get_lyrics(&title, &artist, duration_sec).await
+}
+
+#[tauri::command]
+async fn media_command(cmd: String) -> bool {
+    tokio::task::spawn_blocking(move || media_sync::send_command(&cmd))
+        .await
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+async fn media_poll() -> Option<media_sync::ExternalMedia> {
+    tokio::task::spawn_blocking(media_sync::get_current_media)
+        .await
+        .unwrap_or(None)
+}
+
+#[tauri::command]
+fn sys_open_external(app: AppHandle, url: String) {
+    if url.starts_with("https://") || url.starts_with("http://") {
+        let _ = app.shell().open(url, None);
+    }
+}
+
+#[tauri::command]
+async fn sys_check_update() -> Value {
+    let cur = env!("CARGO_PKG_VERSION").to_string();
+    let client = reqwest::Client::new();
+    let res = client
+        .get("https://api.github.com/repos/Saurabh1616/AUDNIX/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "AUDNIX")
+        .send()
+        .await;
+    if let Ok(r) = res {
+        if let Ok(j) = r.json::<Value>().await {
+            let latest = j["tag_name"]
+                .as_str()
+                .unwrap_or("")
+                .trim_start_matches('v')
+                .to_string();
+            let has_update = !latest.is_empty() && latest != cur;
+            let url = j["html_url"]
+                .as_str()
+                .unwrap_or("https://github.com/Saurabh1616/AUDNIX/releases/latest")
+                .to_string();
+            return json!({ "ok": true, "current": cur, "latest": latest, "hasUpdate": has_update, "url": url });
+        }
+    }
+    json!({ "ok": false, "current": cur })
+}
+
+#[tauri::command]
+fn sys_quit(app: AppHandle) {
+    app.exit(0);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let store = Arc::new(AppStore::new());
+    let proxy_slot = Arc::new(AsyncMutex::new(None));
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_shell::init())
+        .manage(AppState {
+            store: store.clone(),
+            proxy: proxy_slot.clone(),
+            expanded: AtomicBool::new(false),
+        })
+        .setup(move |app| {
+            let handle = app.handle().clone();
+
+            // Start loopback streaming proxy on Tauri's Tokio runtime
+            let proxy_bg = proxy_slot.clone();
+            tauri::async_runtime::spawn(async move {
+                let p = StreamProxy::start().await;
+                *proxy_bg.lock().await = Some(p);
+            });
+
+            // Position the slim edge notch flush on startup
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.set_title("");
+                apply_bounds(&win, &store, false);
+            }
+
+            // Hide dock icon on macOS
+            #[cfg(target_os = "macos")]
+            {
+                let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
+
+            // System tray
+            let open_item = MenuItem::with_id(app, "toggle", "Open / Collapse AUDNIX", true, None::<&str>)?;
+            let sep1 = PredefinedMenuItem::separator(app)?;
+            let pp_item = MenuItem::with_id(app, "playpause", "Play / Pause", true, None::<&str>)?;
+            let next_item = MenuItem::with_id(app, "next", "Next track", true, None::<&str>)?;
+            let prev_item = MenuItem::with_id(app, "prev", "Previous track", true, None::<&str>)?;
+            let sep2 = PredefinedMenuItem::separator(app)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit AUDNIX", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_item, &sep1, &pp_item, &next_item, &prev_item, &sep2, &quit_item])?;
+
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("AUDNIX")
+                .on_menu_event(|app, ev| match ev.id.as_ref() {
+                    "toggle" => {
+                        let st = app.state::<AppState>();
+                        let next = !st.expanded.load(Ordering::Relaxed);
+                        st.expanded.store(next, Ordering::Relaxed);
+                        if let Some(win) = app.get_webview_window("main") {
+                            apply_bounds(&win, &st.store, next);
+                        }
+                        let _ = app.emit("notch:toggle", next);
+                    }
+                    "playpause" => { let _ = app.emit("media:key", "playpause"); }
+                    "next" => { let _ = app.emit("media:key", "next"); }
+                    "prev" => { let _ = app.emit("media:key", "prev"); }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        let st = app.state::<AppState>();
+                        let next = !st.expanded.load(Ordering::Relaxed);
+                        st.expanded.store(next, Ordering::Relaxed);
+                        if let Some(win) = app.get_webview_window("main") {
+                            apply_bounds(&win, &st.store, next);
+                        }
+                        let _ = app.emit("notch:toggle", next);
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _tray = tray_builder.build(app)?;
+
+            // Global shortcut (Ctrl+Shift+A / Cmd+Shift+A) + media keys
+            let gs = app.global_shortcut();
+            let toggle_sc = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyA);
+            let _ = gs.on_shortcut(toggle_sc, |app, _sc, ev| {
+                if ev.state() == ShortcutState::Pressed {
+                    let st = app.state::<AppState>();
+                    let next = !st.expanded.load(Ordering::Relaxed);
+                    st.expanded.store(next, Ordering::Relaxed);
+                    if let Some(win) = app.get_webview_window("main") {
+                        apply_bounds(&win, &st.store, next);
+                    }
+                    let _ = app.emit("notch:toggle", next);
+                }
+            });
+
+            // Background Spotify / OS Media Sync loop (every 1.2s)
+            let store_sync = store.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut ticker = tokio::time::interval(Duration::from_millis(1200));
+                loop {
+                    ticker.tick().await;
+                    let enabled = store_sync.settings.lock().unwrap().sync_spotify;
+                    if !enabled {
+                        continue;
+                    }
+                    let media = tokio::task::spawn_blocking(media_sync::get_current_media)
+                        .await
+                        .unwrap_or(None);
+                    let _ = handle.emit("media:sync", media);
+                }
+            });
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            state_get,
+            settings_update,
+            library_save,
+            history_save,
+            session_save,
+            library_export,
+            library_import,
+            window_set_expanded,
+            window_set_edge,
+            window_drag_move,
+            yt_search,
+            yt_suggestions,
+            yt_explore,
+            yt_stream,
+            yt_related,
+            yt_lyrics,
+            media_command,
+            media_poll,
+            sys_open_external,
+            sys_check_update,
+            sys_quit,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running AUDNIX");
+}

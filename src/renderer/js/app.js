@@ -31,6 +31,7 @@
       hotkeyToggle: 'CommandOrControl+Shift+A',
       audioOutputId: 'default',
       launchAtLogin: false,
+      syncSpotify: true,
     },
     library: { liked: [], artists: [], playlists: [] },
     history: [],
@@ -41,6 +42,13 @@
     simTime: 0,
     simTimer: null,
     isLiveStream: false,
+    syncActive: false,
+    syncSource: '',
+    syncTrackKey: '',
+    syncLastPos: 0,
+    syncLastDur: 0,
+    onlineCategory: 'trending',
+    onlineTracks: [],
     lyrics: { synced: false, lines: [] },
     activeLyricIdx: -1,
     searchResults: { artist: null, tracks: [] },
@@ -67,6 +75,8 @@
     suggestionsBox: $('suggestionsBox'),
     trackTitle: $('trackTitle'),
     trackArtist: $('trackArtist'),
+    syncBadge: $('syncBadge'),
+    syncSourceLbl: $('syncSourceLbl'),
     lyricTrackTitle: $('lyricTrackTitle'),
     lyricTrackArtist: $('lyricTrackArtist'),
     miniBar: $('miniBar'),
@@ -343,6 +353,11 @@
 
   async function playTrack(track, autoPlay = true) {
     if (!track) return;
+    // User chose an in-app track -> temporarily pause external Spotify mirroring
+    state.syncActive = false;
+    state.syncTrackKey = '';
+    if (els.syncBadge) els.syncBadge.hidden = true;
+
     state.currentTrack = track;
     state.simTime = 0;
     state.isLiveStream = false;
@@ -368,8 +383,8 @@
         });
         saveSession();
         return;
-      } catch {
-        showToast('Preview unavailable — playing visual timer');
+      } catch (err) {
+        showToast(`Stream error: ${String(err?.message || err).slice(0, 40)}`);
       }
     }
 
@@ -380,6 +395,10 @@
   }
 
   async function togglePlay() {
+    if (state.syncActive && api?.mediaCommand) {
+      await api.mediaCommand('playpause');
+      return;
+    }
     if (!state.currentTrack) return;
     if (state.isLiveStream) {
       state.playing = await audio.togglePlay();
@@ -393,11 +412,90 @@
   }
 
   function seekTo(sec) {
-    const dur = state.isLiveStream ? (audio.el.duration || state.currentTrack?.durationSec || 1) : (state.currentTrack?.durationSec || 200);
+    const dur = state.syncActive
+      ? (state.syncLastDur || 1)
+      : state.isLiveStream
+        ? (audio.el.duration || state.currentTrack?.durationSec || 1)
+        : (state.currentTrack?.durationSec || 200);
     const clamped = Math.max(0, Math.min(dur, sec));
+    if (state.syncActive && api?.mediaCommand) {
+      api.mediaCommand(`seek:${clamped.toFixed(1)}`);
+      state.syncLastPos = clamped;
+      updateProgress(clamped, dur);
+      return;
+    }
     if (state.isLiveStream) audio.seek(clamped);
     else state.simTime = clamped;
     updateProgress(clamped, dur);
+  }
+
+  function handleExternalMedia(media) {
+    if (!state.settings.syncSpotify) {
+      if (state.syncActive) {
+        state.syncActive = false;
+        if (els.syncBadge) els.syncBadge.hidden = true;
+      }
+      return;
+    }
+    if (!media || !media.active || !media.title) {
+      if (state.syncActive && !state.isLiveStream) {
+        state.syncActive = false;
+        if (els.syncBadge) els.syncBadge.hidden = true;
+      }
+      return;
+    }
+    // Don't hijack audio if user is actively streaming a song inside AUDNIX
+    if (state.isLiveStream && !audio.el.paused && !state.syncActive) {
+      return;
+    }
+    if (!media.playing && state.isLiveStream) return;
+
+    const key = `${media.sourceApp}:${media.title}:${media.artist}`;
+    const isNew = key !== state.syncTrackKey;
+    state.syncActive = true;
+    state.syncSource = media.sourceApp || 'Spotify';
+    state.syncTrackKey = key;
+    state.syncLastPos = Number(media.positionSec || 0);
+    state.syncLastDur = Number(media.durationSec || 0);
+    state.playing = Boolean(media.playing);
+    state.isLiveStream = false;
+    stopSimClock();
+    audio.pause();
+
+    if (els.syncBadge) {
+      els.syncBadge.hidden = false;
+      els.syncSourceLbl.textContent = state.syncSource;
+    }
+
+    if (isNew) {
+      const syncedTrack = {
+        id: `sync-${key}`,
+        title: media.title,
+        artist: media.artist || state.syncSource,
+        duration: fmtTime(state.syncLastDur),
+        durationSec: state.syncLastDur,
+        cover: media.cover || state.currentTrack?.cover || demo.COVERS.amber,
+        source: 'sync',
+      };
+      state.currentTrack = syncedTrack;
+      updateTrackUI(syncedTrack);
+      // Fetch live synced LRCLIB lyrics automatically for the Spotify song!
+      state.lyrics = { synced: false, lines: [] };
+      renderLyrics('Syncing lyrics…');
+      api?.getLyrics(syncedTrack.title, syncedTrack.artist, syncedTrack.durationSec).then((res) => {
+        if (state.syncTrackKey === key) {
+          state.lyrics = res || { synced: false, lines: [] };
+          state.activeLyricIdx = -1;
+          renderLyrics();
+        }
+      });
+    } else if (media.cover && state.currentTrack && !state.currentTrack.cover) {
+      state.currentTrack.cover = media.cover;
+      updateTrackUI(state.currentTrack);
+    }
+
+    syncPlayButtons();
+    updateProgress(state.syncLastPos, state.syncLastDur || 1);
   }
 
   function handleTrackEnd() {
@@ -410,6 +508,10 @@
   }
 
   function nextTrack() {
+    if (state.syncActive && api?.mediaCommand) {
+      api.mediaCommand('next');
+      return;
+    }
     if (state.queue.length > 0) {
       const next = state.queue.shift();
       playTrack(next, true);
@@ -434,6 +536,10 @@
   }
 
   function prevTrack() {
+    if (state.syncActive && api?.mediaCommand) {
+      api.mediaCommand('prev');
+      return;
+    }
     const cur = state.isLiveStream ? audio.el.currentTime : state.simTime;
     if (cur > 3) {
       seekTo(0);
@@ -652,10 +758,38 @@
             </div>
           </button>`).join('');
     } else {
-      html += `<div class="empty-state" style="padding:12px;">Click + to create your first playlist.</div>`;
+      html += `<div class="empty-state" style="padding:10px;">Click + to create your first playlist.</div>`;
     }
 
+    // Online Discover Library (no login required!)
+    const moods = ['trending', 'pop', 'chill', 'lo-fi', 'hip-hop', 'bollywood'];
+    html += `
+      <div class="list-section-head"><span>Online Library</span><span style="font-size:10.5px;color:var(--dim);font-weight:500;">No login</span></div>
+      <div class="mood-chips">
+        ${moods.map((m) => `<button type="button" class="mood-chip ${state.onlineCategory === m ? 'active' : ''}" data-mood="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}
+      </div>
+      <div id="onlineTracksWrap">${
+        state.onlineTracks.length
+          ? state.onlineTracks.slice(0, 12).map((t, i) => renderTrackRow(t, { idx: i })).join('')
+          : `<div class="empty-state" style="padding:14px;">Loading online tracks…</div>`
+      }</div>
+    `;
+
     els.libraryBody.innerHTML = html;
+
+    els.libraryBody.querySelectorAll('[data-mood]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        state.onlineCategory = chip.dataset.mood;
+        loadOnlineLibrary(state.onlineCategory);
+      });
+    });
+    const oWrap = $('onlineTracksWrap');
+    if (oWrap && state.onlineTracks.length) {
+      bindTrackRows(oWrap, state.onlineTracks.slice(0, 12), { stay: false });
+    }
+    if (!state.onlineTracks.length && api?.explore) {
+      loadOnlineLibrary(state.onlineCategory);
+    }
 
     $('openLiked')?.addEventListener('click', () => {
       state.collection = { title: 'Liked songs', tracks: state.library.liked, kind: 'liked' };
@@ -682,6 +816,26 @@
         setView('collection');
       });
     });
+  }
+
+  async function loadOnlineLibrary(category = 'trending') {
+    if (!api?.explore) {
+      state.onlineTracks = demo.DEMO_TRACKS;
+      if (state.view === 'library') renderLibrary();
+      return;
+    }
+    state.onlineTracks = [];
+    if (state.view === 'library') {
+      const wrap = $('onlineTracksWrap');
+      if (wrap) wrap.innerHTML = `<div class="empty-state" style="padding:14px;">Loading ${escapeHtml(category)}…</div>`;
+    }
+    try {
+      const list = await api.explore(category);
+      state.onlineTracks = Array.isArray(list) && list.length ? list : demo.DEMO_TRACKS;
+    } catch {
+      state.onlineTracks = demo.DEMO_TRACKS;
+    }
+    if (state.view === 'library') renderLibrary();
   }
 
   function renderCollection() {
@@ -740,6 +894,7 @@
     document.querySelectorAll('.swatch').forEach((s) => {
       s.classList.toggle('active', state.settings.themeMode === 'custom' && s.dataset.color === state.settings.customAccent);
     });
+    $('optSyncSpotify').checked = Boolean(state.settings.syncSpotify);
     $('optNotchLyrics').checked = Boolean(state.settings.showLyricsOnNotch);
     $('optNormalize').checked = Boolean(state.settings.normalizeVolume);
     $('optPin').checked = Boolean(state.settings.pinOpen);
@@ -983,6 +1138,14 @@
         syncOptionsUI();
       });
     });
+    $('optSyncSpotify').addEventListener('change', (e) => {
+      state.settings.syncSpotify = e.target.checked;
+      api?.updateSettings({ syncSpotify: e.target.checked });
+      if (!e.target.checked) {
+        state.syncActive = false;
+        if (els.syncBadge) els.syncBadge.hidden = true;
+      }
+    });
     $('optNotchLyrics').addEventListener('change', (e) => {
       state.settings.showLyricsOnNotch = e.target.checked;
       api?.updateSettings({ showLyricsOnNotch: e.target.checked });
@@ -1065,6 +1228,7 @@
 
     // Main-process events
     api?.on('notch:toggle', (expanded) => setMode(expanded ? 'expanded' : 'collapsed'));
+    api?.on('media:sync', (media) => handleExternalMedia(media));
     api?.on('media:key', (action) => {
       if (action === 'playpause') togglePlay();
       if (action === 'next') nextTrack();
@@ -1123,6 +1287,15 @@
     updateProgress(0, state.currentTrack.durationSec || 200);
     loadLyrics(state.currentTrack);
     bindEvents();
+
+    // Seed online library right away so users have music without logging in
+    if (api?.explore) {
+      loadOnlineLibrary('trending');
+    }
+    // Check immediately if Spotify is already playing
+    if (api?.mediaPoll && state.settings.syncSpotify) {
+      api.mediaPoll().then((m) => handleExternalMedia(m)).catch(() => {});
+    }
 
     // URL query parameters enable deterministic headless showcase capture!
     const qs = new URLSearchParams(window.location.search);
