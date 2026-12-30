@@ -994,6 +994,7 @@
     $('optNotchLyrics').checked = Boolean(state.settings.showLyricsOnNotch);
     $('optNormalize').checked = Boolean(state.settings.normalizeVolume);
     $('optPin').checked = Boolean(state.settings.pinOpen);
+    $('btnPinTop')?.classList.toggle('active-amber', Boolean(state.settings.pinOpen));
     $('optStartup').checked = Boolean(state.settings.launchAtLogin);
     els.body.dataset.bigcover = String(Boolean(state.settings.bigCover));
   }
@@ -1068,7 +1069,7 @@
       setMode('expanded');
     });
     els.player.addEventListener('mouseleave', () => {
-      if (!api || state.settings.pinOpen || !els.menuPopover.hidden || !els.playlistModal.hidden) return;
+      if (!api || state.settings.pinOpen || !els.menuPopover.hidden || !els.playlistModal.hidden || !$('updateModal')?.hidden) return;
       if (document.activeElement === els.searchInput) return;
       clearTimeout(state.hideTimer);
       state.hideTimer = setTimeout(() => setMode('collapsed'), state.settings.autoHideDelayMs || 420);
@@ -1076,6 +1077,12 @@
     els.player.addEventListener('mouseenter', () => clearTimeout(state.hideTimer));
 
     // Top navigation
+    $('btnPinTop')?.addEventListener('click', () => {
+      state.settings.pinOpen = !state.settings.pinOpen;
+      api?.updateSettings({ pinOpen: state.settings.pinOpen });
+      syncOptionsUI();
+      showToast(state.settings.pinOpen ? 'Pinned open' : 'Unpinned — hides on hover out');
+    });
     $('btnHome').addEventListener('click', () => setView(state.view === 'library' ? 'now' : 'library'));
     $('btnQueueTop').addEventListener('click', () => setView(state.view === 'queue' ? 'now' : 'queue'));
     $('btnMenu').addEventListener('click', () => {
@@ -1200,34 +1207,43 @@
       syncVolumeSliders();
     }));
 
-    // Optional Spotify PKCE Connect inside Options drawer
+    // Optional Spotify PKCE Login inside Options drawer
     const spBtn = $('btnSpotifyConnect');
+    const spBtnText = $('spotifyBtnText');
     const spInput = $('spotifyClientIdInput');
     const spStatus = $('spotifyConnStatus');
+    const setSpBtnState = (connected) => {
+      if (spBtnText) spBtnText.textContent = connected ? 'Spotify Connected (Log out)' : 'Log in with Spotify';
+      if (spBtn) spBtn.style.background = connected ? 'rgba(29,185,84,0.22)' : '#1db954';
+      if (spBtn) spBtn.style.color = connected ? '#b6f8cc' : '#08120c';
+    };
     const refreshSpotifyUi = async () => {
       if (!api?.spotifyStatus) return;
       try {
         const st = await api.spotifyStatus();
         state.spotifyConnected = Boolean(st?.connected);
-        if (spBtn) spBtn.textContent = state.spotifyConnected ? 'Connected' : 'Connect';
+        setSpBtnState(state.spotifyConnected);
         if (spStatus) {
           spStatus.textContent = state.spotifyConnected
-            ? 'Connected! Live Spotify Queue, Like & Search active.'
+            ? 'Connected! Live Queue, Like & Search active.'
             : 'Redirect URI: http://127.0.0.1:43821/callback';
         }
       } catch {}
     };
+    $('btnOpenSpDash')?.addEventListener('click', () => api?.openExternal('https://developer.spotify.com/dashboard'));
     spBtn?.addEventListener('click', async () => {
       if (state.spotifyConnected) {
         await api?.spotifyDisconnect?.();
         state.spotifyConnected = false;
-        spBtn.textContent = 'Connect';
+        setSpBtnState(false);
         showToast('Spotify disconnected');
         return;
       }
       const cid = spInput?.value?.trim() || state.settings.spotifyClientId || '';
       if (!cid) {
-        showToast('Paste your Spotify Client ID first');
+        const det = spInput?.closest('details');
+        if (det) det.open = true;
+        showToast('Paste your Spotify Client ID once to log in');
         return;
       }
       try {
@@ -1312,6 +1328,7 @@
     $('optPin').addEventListener('change', (e) => {
       state.settings.pinOpen = e.target.checked;
       api?.updateSettings({ pinOpen: e.target.checked });
+      syncOptionsUI();
     });
     $('optStartup').addEventListener('change', (e) => {
       state.settings.launchAtLogin = e.target.checked;
@@ -1332,25 +1349,49 @@
       audio.setOutputDevice(e.target.value);
       api?.updateSettings({ audioOutputId: e.target.value });
     });
-    $('btnExport').addEventListener('click', async () => {
-      const res = await api?.exportLibrary();
-      if (res?.ok) showToast('Library exported');
-    });
-    $('btnImport').addEventListener('click', async () => {
-      const res = await api?.importLibrary();
-      if (res?.ok && res.library) {
-        state.library = res.library;
-        showToast('Library imported');
-        if (state.view === 'library') renderLibrary();
+    // In-app Auto-Update popup logic
+    let pendingUpdate = null;
+    const showUpdateModal = (info) => {
+      pendingUpdate = info;
+      const modal = $('updateModal');
+      if (!modal) return;
+      $('updTitle').textContent = `AUDNIX v${info.latest} is available (you have v${info.current})`;
+      $('updNotes').textContent = (info.notes || 'Bug fixes, lighter performance, and new improvements.').replace(/[#*`]/g, '');
+      els.menuPopover.hidden = true;
+      modal.hidden = false;
+      if (state.mode === 'collapsed') setMode('expanded');
+    };
+    const hideUpdateModal = () => {
+      const modal = $('updateModal');
+      if (modal) modal.hidden = true;
+    };
+    $('updClose')?.addEventListener('click', hideUpdateModal);
+    $('btnUpdLater')?.addEventListener('click', hideUpdateModal);
+    $('btnUpdNow')?.addEventListener('click', async () => {
+      if (!pendingUpdate) return;
+      const btn = $('btnUpdNow');
+      if (btn) { btn.disabled = true; btn.textContent = 'Downloading…'; }
+      try {
+        if (pendingUpdate.downloadUrl && api?.installUpdate) {
+          showToast(`Downloading v${pendingUpdate.latest}…`);
+          await api.installUpdate(pendingUpdate.downloadUrl, pendingUpdate.assetName || '');
+          showToast('Installing update…');
+        } else if (pendingUpdate.url) {
+          api?.openExternal(pendingUpdate.url);
+          hideUpdateModal();
+        }
+      } catch (err) {
+        showToast(`Update error: ${String(err).slice(0, 32)}`);
+        if (btn) { btn.disabled = false; btn.textContent = 'Update now'; }
       }
     });
+
     $('btnCheckUpd').addEventListener('click', async () => {
+      showToast('Checking for updates…');
       const res = await api?.checkUpdate();
-      if (!res?.ok) showToast('Up to date (v1.0.0)');
-      else if (res.hasUpdate) {
-        showToast(`Update v${res.latest} available`);
-        api?.openExternal(res.url);
-      } else showToast(`Latest version v${res.current}`);
+      if (!res?.ok) showToast('Could not reach GitHub');
+      else if (res.hasUpdate) showUpdateModal(res);
+      else showToast(`You're on the latest v${res.current}`);
     });
     $('btnSite').addEventListener('click', () => api?.openExternal('https://saurabh1616.github.io/AUDNIX/'));
     $('btnQuit').addEventListener('click', () => api?.quit());
@@ -1453,8 +1494,23 @@
       }
       api.spotifyStatus?.().then((st) => {
         state.spotifyConnected = Boolean(st?.connected);
-        if ($('btnSpotifyConnect')) $('btnSpotifyConnect').textContent = state.spotifyConnected ? 'Connected' : 'Connect';
+        const t = $('spotifyBtnText');
+        const b = $('btnSpotifyConnect');
+        if (t) t.textContent = state.spotifyConnected ? 'Spotify Connected (Log out)' : 'Log in with Spotify';
+        if (b) {
+          b.style.background = state.spotifyConnected ? 'rgba(29,185,84,0.22)' : '#1db954';
+          b.style.color = state.spotifyConnected ? '#b6f8cc' : '#08120c';
+        }
       }).catch(() => {});
+    }
+
+    // Silent background auto-update check 4s after launch
+    if (api?.checkUpdate && !api.isDemo) {
+      setTimeout(() => {
+        api.checkUpdate().then((res) => {
+          if (res?.ok && res.hasUpdate) showUpdateModal(res);
+        }).catch(() => {});
+      }, 4000);
     }
 
     // URL query parameters enable deterministic headless showcase capture!

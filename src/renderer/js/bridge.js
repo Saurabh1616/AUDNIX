@@ -22,8 +22,6 @@
     saveLibrary: (lib) => invoke('library_save', { lib }),
     saveHistory: (hist) => invoke('history_save', { hist }),
     saveSession: (sess) => invoke('session_save', { sess }),
-    exportLibrary: () => invoke('library_export'),
-    importLibrary: () => invoke('library_import'),
 
     setExpanded: (expanded) => invoke('window_set_expanded', { expanded: Boolean(expanded) }),
     setEdge: (edge, offset) => invoke('window_set_edge', { edge, offset: offset ?? null }),
@@ -54,6 +52,8 @@
 
     openExternal: (url) => invoke('sys_open_external', { url }),
     checkUpdate: () => invoke('sys_check_update'),
+    installUpdate: (downloadUrl, assetName) =>
+      invoke('sys_install_update', { downloadUrl, assetName }),
     quit: () => invoke('sys_quit'),
 
     on: (channel, cb) => {

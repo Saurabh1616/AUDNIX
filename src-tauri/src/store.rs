@@ -182,24 +182,4 @@ impl AppStore {
         Self::save_json(&self.dir.join("session.json"), &ss);
         ss.clone()
     }
-
-    pub fn export_library(&self, target: &str) -> Result<(), String> {
-        let payload = json!({
-            "app": "AUDNIX",
-            "version": env!("CARGO_PKG_VERSION"),
-            "library": self.library.lock().unwrap().clone(),
-        });
-        let txt = serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?;
-        fs::write(target, txt).map_err(|e| e.to_string())
-    }
-
-    pub fn import_library(&self, source: &str) -> Result<Value, String> {
-        let raw = fs::read_to_string(source).map_err(|e| e.to_string())?;
-        let parsed: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
-        let incoming = parsed.get("library").cloned().unwrap_or(parsed);
-        let mut lib = self.library.lock().unwrap();
-        *lib = incoming;
-        Self::save_json(&self.dir.join("library.json"), &lib);
-        Ok(lib.clone())
-    }
 }

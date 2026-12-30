@@ -13,7 +13,6 @@
     "core:app:allow-app-hide",
     "global-shortcut:default",
     "autostart:default",
-    "dialog:default",
     "shell:allow-open"
   ]
 }

@@ -14,7 +14,6 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
-use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_shell::ShellExt;
 use tokio::sync::Mutex as AsyncMutex;
@@ -126,39 +125,6 @@ fn history_save(state: tauri::State<'_, AppState>, hist: Value) -> Value {
 #[tauri::command]
 fn session_save(state: tauri::State<'_, AppState>, sess: Value) -> Value {
     state.store.save_session(sess)
-}
-
-#[tauri::command]
-async fn library_export(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<Value, String> {
-    let file = app
-        .dialog()
-        .file()
-        .set_file_name("audnix-library.json")
-        .add_filter("JSON", &["json"])
-        .blocking_save_file();
-    match file {
-        Some(path) => {
-            state.store.export_library(&path.to_string())?;
-            Ok(json!({ "ok": true, "path": path.to_string() }))
-        }
-        None => Ok(json!({ "ok": false })),
-    }
-}
-
-#[tauri::command]
-async fn library_import(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<Value, String> {
-    let file = app
-        .dialog()
-        .file()
-        .add_filter("JSON", &["json"])
-        .blocking_pick_file();
-    match file {
-        Some(path) => {
-            let lib = state.store.import_library(&path.to_string())?;
-            Ok(json!({ "ok": true, "library": lib }))
-        }
-        None => Ok(json!({ "ok": false })),
-    }
 }
 
 #[tauri::command]
@@ -440,15 +406,140 @@ async fn sys_check_update() -> Value {
                 .unwrap_or("")
                 .trim_start_matches('v')
                 .to_string();
-            let has_update = !latest.is_empty() && latest != cur;
+            let has_update = !latest.is_empty() && is_newer_version(&latest, &cur);
             let url = j["html_url"]
                 .as_str()
                 .unwrap_or("https://github.com/Saurabh1616/AUDNIX/releases/latest")
                 .to_string();
-            return json!({ "ok": true, "current": cur, "latest": latest, "hasUpdate": has_update, "url": url });
+            let notes = j["body"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(260)
+                .collect::<String>();
+
+            let mut download_url = String::new();
+            let mut asset_name = String::new();
+            if let Some(assets) = j["assets"].as_array() {
+                for a in assets {
+                    let name = a["name"].as_str().unwrap_or("");
+                    let dl = a["browser_download_url"].as_str().unwrap_or("");
+                    let matched = if cfg!(target_os = "windows") {
+                        name.ends_with("-setup.exe") || name.eq_ignore_ascii_case("AUDNIX-win-portable.exe")
+                    } else if cfg!(target_os = "macos") {
+                        name.ends_with(".dmg")
+                    } else {
+                        name.ends_with(".deb") || name.ends_with(".AppImage")
+                    };
+                    if matched {
+                        // Prefer setup.exe on Windows and .deb on Linux
+                        let is_preferred = (cfg!(target_os = "windows") && name.ends_with("-setup.exe"))
+                            || (cfg!(target_os = "macos") && name.ends_with(".dmg"))
+                            || (cfg!(target_os = "linux") && name.ends_with(".deb"));
+                        if download_url.is_empty() || is_preferred {
+                            download_url = dl.to_string();
+                            asset_name = name.to_string();
+                        }
+                    }
+                }
+            }
+
+            return json!({
+                "ok": true,
+                "current": cur,
+                "latest": latest,
+                "hasUpdate": has_update,
+                "url": url,
+                "notes": notes,
+                "downloadUrl": download_url,
+                "assetName": asset_name,
+            });
         }
     }
     json!({ "ok": false, "current": cur })
+}
+
+fn is_newer_version(latest: &str, current: &str) -> bool {
+    let parse = |s: &str| -> Vec<u32> {
+        s.split('.').filter_map(|p| p.parse::<u32>().ok()).collect()
+    };
+    let l = parse(latest);
+    let c = parse(current);
+    for i in 0..3 {
+        let lv = l.get(i).copied().unwrap_or(0);
+        let cv = c.get(i).copied().unwrap_or(0);
+        if lv > cv {
+            return true;
+        }
+        if lv < cv {
+            return false;
+        }
+    }
+    false
+}
+
+#[tauri::command]
+async fn sys_install_update(
+    app: AppHandle,
+    download_url: String,
+    asset_name: String,
+) -> Result<bool, String> {
+    if !download_url.starts_with("https://github.com/Saurabh1616/AUDNIX/") {
+        return Err("Untrusted update source".into());
+    }
+    let clean_name = asset_name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '.' || *c == '-' || *c == '_')
+        .collect::<String>();
+    let file_name = if clean_name.is_empty() {
+        "AUDNIX-update.bin".to_string()
+    } else {
+        clean_name
+    };
+    let target = std::env::temp_dir().join(&file_name);
+
+    let res = reqwest::Client::new()
+        .get(&download_url)
+        .header("User-Agent", "AUDNIX-Updater")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !res.status().is_success() {
+        return Err(format!("Download failed: HTTP {}", res.status()));
+    }
+    let bytes = res.bytes().await.map_err(|e| e.to_string())?;
+    std::fs::write(&target, &bytes).map_err(|e| e.to_string())?;
+
+    // Launch the downloaded installer and exit AUDNIX cleanly so swap succeeds
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new(&target);
+        if file_name.ends_with("-setup.exe") {
+            cmd.arg("/S"); // Silent automatic NSIS upgrade!
+        }
+        cmd.spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+
+    let app_quit = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        app_quit.exit(0);
+    });
+    Ok(true)
 }
 
 #[tauri::command]
@@ -467,7 +558,6 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
-        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(AppState {
             store: store.clone(),
@@ -587,8 +677,6 @@ pub fn run() {
             library_save,
             history_save,
             session_save,
-            library_export,
-            library_import,
             window_set_expanded,
             window_set_edge,
             window_drag_move,
@@ -610,6 +698,7 @@ pub fn run() {
             spotify_connect_start,
             sys_open_external,
             sys_check_update,
+            sys_install_update,
             sys_quit,
         ])
         .run(tauri::generate_context!())
