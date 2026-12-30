@@ -66,18 +66,18 @@ for (const v of views) {
   shotPlayer(v.qs, path.join(outDir, v.file));
 }
 
-// Capture collapsed notches cleanly with roomy viewport and ffmpeg iw/ih edge crops
+// Capture collapsed slim notches cleanly with roomy viewport and ffmpeg iw/ih edge crops
 const nrRaw = path.join(tmpDir, 'raw-nr.png');
-shot(`${rendererUrl}?mode=collapsed&edge=right&track=1&playing=1`, nrRaw, 540, 260, true);
-execFileSync('ffmpeg', ['-y', '-i', nrRaw, '-vf', 'crop=140:380:iw-140:(ih-380)/2', path.join(tmpDir, 'notch-right.png')], { stdio: 'ignore' });
+shot(`${rendererUrl}?mode=collapsed&edge=right&track=1&playing=1`, nrRaw, 540, 220, true);
+execFileSync('ffmpeg', ['-y', '-i', nrRaw, '-vf', 'crop=84:268:iw-84:(ih-268)/2', path.join(tmpDir, 'notch-right.png')], { stdio: 'ignore' });
 
 const nlRaw = path.join(tmpDir, 'raw-nl.png');
-shot(`${rendererUrl}?mode=collapsed&edge=left&track=0&playing=1`, nlRaw, 540, 260, true);
-execFileSync('ffmpeg', ['-y', '-i', nlRaw, '-vf', 'crop=140:380:0:(ih-380)/2', path.join(tmpDir, 'notch-left.png')], { stdio: 'ignore' });
+shot(`${rendererUrl}?mode=collapsed&edge=left&track=0&playing=1`, nlRaw, 540, 220, true);
+execFileSync('ffmpeg', ['-y', '-i', nlRaw, '-vf', 'crop=84:268:0:(ih-268)/2', path.join(tmpDir, 'notch-left.png')], { stdio: 'ignore' });
 
 const ntRaw = path.join(tmpDir, 'raw-nt.png');
-shot(`${rendererUrl}?mode=collapsed&edge=top&track=2&playing=1`, ntRaw, 540, 200, true);
-execFileSync('ffmpeg', ['-y', '-i', ntRaw, '-vf', 'crop=620:136:(iw-620)/2:0', path.join(tmpDir, 'notch-top.png')], { stdio: 'ignore' });
+shot(`${rendererUrl}?mode=collapsed&edge=top&track=2&time=36&playing=1`, ntRaw, 540, 180, true);
+execFileSync('ffmpeg', ['-y', '-i', ntRaw, '-vf', 'crop=520:82:(iw-520)/2:0', path.join(tmpDir, 'notch-top.png')], { stdio: 'ignore' });
 
 const wpUrl = `file:///${path.join(root, 'assets', 'wallpaper.jpg').replace(/\\/g, '/')}`;
 const iconUrl = `file:///${path.join(root, 'assets', 'icons', 'icon.png').replace(/\\/g, '/')}`;
@@ -174,7 +174,7 @@ const heroHtml = `<!doctype html><html><head><meta charset="utf-8"><style>
   .by{margin-top:26px;font-size:14px;color:rgba(255,255,255,0.52);letter-spacing:0.01em;}
   .player-back{position:absolute;right:336px;top:128px;width:330px;opacity:0.96;transform:rotate(-3deg);filter:drop-shadow(0 28px 60px rgba(0,0,0,0.62));}
   .player-front{position:absolute;right:82px;top:116px;width:358px;filter:drop-shadow(0 32px 72px rgba(0,0,0,0.72));}
-  .notch-edge{position:absolute;right:0;top:270px;width:96px;filter:drop-shadow(-8px 16px 32px rgba(0,0,0,0.65));}
+  .notch-edge{position:absolute;right:0;top:296px;width:54px;filter:drop-shadow(-8px 16px 28px rgba(0,0,0,0.65));}
 </style></head><body>
   <div class="left">
     <div class="logo-row">
@@ -183,11 +183,11 @@ const heroHtml = `<!doctype html><html><head><meta charset="utf-8"><style>
     <h1>AUDNIX</h1>
     <p class="tagline">Your music, tucked into<br>the edge of your screen.</p>
     <div class="pills">
-      <span class="pill">Windows · macOS · Linux</span>
-      <span class="pill">Synced lyrics</span>
-      <span class="pill">No account</span>
+      <span class="pill">~5.8 MB · Rust</span>
+      <span class="pill">Spotify Login</span>
+      <span class="pill">Win · Mac · Linux</span>
     </div>
-    <div class="by">Open source · MIT · Crafted by Saurabh Rajpoot</div>
+    <div class="by">v1.0.0 · Auto-updates · Online library · Crafted by Saurabh Rajpoot</div>
   </div>
   <img class="player-back" src="${assetUrl('audnix-lyrics.png')}">
   <img class="player-front" src="${assetUrl('audnix-now-playing.png')}">
@@ -197,13 +197,13 @@ writeHtmlAndShot(heroHtml, 'hero.html', path.join(outDir, 'audnix-hero.png'), 14
 
 console.log('5/5 Generating smooth 1080p-style MP4 screen recording demo (audnix-demo.mp4)...');
 const scenes = [
-  { img: path.join(tmpDir, 'scene1.png'), title: 'Tucked quietly on your screen edge', sub: 'Hover or press Ctrl+Shift+A to reveal the frosted-glass player', overlay: tmpUrl('notch-right.png'), cls: 'notch-pos', dur: 3 },
-  { img: path.join(tmpDir, 'scene2.png'), title: 'Adaptive frosted glass', sub: 'Colors shift automatically to match every album cover', overlay: assetUrl('audnix-now-playing.png'), cls: 'right-pos', dur: 3 },
-  { img: path.join(tmpDir, 'scene3.png'), title: 'Full-bleed Big Cover mode', sub: 'Click the cover art for an immersive edge-to-edge layout', overlay: assetUrl('audnix-big-cover.png'), cls: 'right-pos', dur: 3 },
-  { img: path.join(tmpDir, 'scene4.png'), title: 'Time-synced lyrics', sub: 'Scroll smoothly with LRCLIB and click any line to seek', overlay: assetUrl('audnix-lyrics.png'), cls: 'right-pos', dur: 3 },
-  { img: path.join(tmpDir, 'scene5.png'), title: 'Instant search & links', sub: 'Search songs, artists, or paste a YouTube Music link', overlay: assetUrl('audnix-search.png'), cls: 'right-pos', dur: 3 },
-  { img: path.join(tmpDir, 'scene6.png'), title: 'Queue & local library', sub: 'Drag to reorder, save artists, and organize playlists offline', overlay: assetUrl('audnix-library.png'), cls: 'right-pos', dur: 3 },
-  { img: path.join(tmpDir, 'scene7.png'), title: 'Works on every desktop OS', sub: 'Windows · macOS · Linux — Free & MIT Open Source', overlay: iconUrl, cls: 'icon-pos', dur: 3 },
+  { img: path.join(tmpDir, 'scene1.png'), title: 'Ultra-slim edge notch', sub: 'Hover or press Ctrl+Shift+A · Pin open anytime from the top bar', overlay: tmpUrl('notch-right.png'), cls: 'notch-pos', dur: 3 },
+  { img: path.join(tmpDir, 'scene2.png'), title: 'Built with Tauri v2 + Rust', sub: 'Just ~5.8 MB on Windows with adaptive frosted-glass colors', overlay: assetUrl('audnix-now-playing.png'), cls: 'right-pos', dur: 3 },
+  { img: path.join(tmpDir, 'scene3.png'), title: '1-click Spotify login & sync', sub: 'Live Queue, Like ♥, Search, and real Spotify per-app volume', overlay: assetUrl('audnix-big-cover.png'), cls: 'right-pos', dur: 3 },
+  { img: path.join(tmpDir, 'scene4.png'), title: 'Zero-lag synced lyrics', sub: 'Beat-accurate lyrics on both the player and the top notch ticker', overlay: assetUrl('audnix-lyrics.png'), cls: 'right-pos', dur: 3 },
+  { img: path.join(tmpDir, 'scene5.png'), title: 'Online library — no login', sub: 'Stream trending music & search YouTube Music directly inside AUDNIX', overlay: assetUrl('audnix-search.png'), cls: 'right-pos', dur: 3 },
+  { img: path.join(tmpDir, 'scene6.png'), title: 'Queue, playlists & history', sub: 'Switch effortlessly between Spotify and built-in standalone mode', overlay: assetUrl('audnix-library.png'), cls: 'right-pos', dur: 3 },
+  { img: path.join(tmpDir, 'scene7.png'), title: 'Auto-updates on every OS', sub: 'Windows · macOS · Linux — Free & MIT Open Source by Saurabh Rajpoot', overlay: iconUrl, cls: 'icon-pos', dur: 3 },
 ];
 
 for (const sc of scenes) {

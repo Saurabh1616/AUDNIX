@@ -1,7 +1,7 @@
 {
   "name": "audnix",
   "productName": "AUDNIX",
-  "version": "2.3.0",
+  "version": "1.0.0",
   "description": "Ultra-lightweight frosted-glass edge music player built with Tauri v2 + Rust. Live Spotify sync, online library without login, and synced lyrics for Windows, macOS, and Linux.",
   "author": {
     "name": "Saurabh Rajpoot",
