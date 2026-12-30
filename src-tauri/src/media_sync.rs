@@ -17,6 +17,7 @@ pub struct ExternalMedia {
     pub muted: Option<bool>,
 }
 
+#[cfg(target_os = "windows")]
 fn now_filetime_100ns() -> i64 {
     let unix_100ns = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -53,7 +54,7 @@ fn find_spotify_volume_iface() -> Option<(f32, bool)> {
         let count = list.GetCount().ok()?;
         for i in 0..count {
             let Ok(ctrl) = list.GetSession(i) else { continue };
-            let Ok(ctrl2): Result<IAudioSessionControl2, _> = ctrl.cast() else { continue };
+            let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
             let pid = ctrl2.GetProcessId().unwrap_or(0);
             if pid == 0 {
                 continue;
@@ -70,7 +71,7 @@ fn find_spotify_volume_iface() -> Option<(f32, bool)> {
             }
             let exe = String::from_utf16_lossy(&buf[..len as usize]).to_lowercase();
             if exe.ends_with("spotify.exe") {
-                if let Ok(vol_iface): Result<ISimpleAudioVolume, _> = ctrl.cast() {
+                if let Ok(vol_iface) = ctrl.cast::<ISimpleAudioVolume>() {
                     let vol = vol_iface.GetMasterVolume().unwrap_or(1.0);
                     let muted = vol_iface.GetMute().map(|b| b.as_bool()).unwrap_or(false);
                     return Some((vol, muted));
@@ -117,7 +118,7 @@ pub fn set_app_volume(volume: Option<f32>, muted: Option<bool>) -> bool {
         let count = list.GetCount().unwrap_or(0);
         for i in 0..count {
             let Ok(ctrl) = list.GetSession(i) else { continue };
-            let Ok(ctrl2): Result<IAudioSessionControl2, _> = ctrl.cast() else { continue };
+            let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
             let pid = ctrl2.GetProcessId().unwrap_or(0);
             if pid == 0 {
                 continue;
@@ -134,7 +135,7 @@ pub fn set_app_volume(volume: Option<f32>, muted: Option<bool>) -> bool {
             }
             let exe = String::from_utf16_lossy(&buf[..len as usize]).to_lowercase();
             if exe.ends_with("spotify.exe") {
-                if let Ok(vol_iface): Result<ISimpleAudioVolume, _> = ctrl.cast() {
+                if let Ok(vol_iface) = ctrl.cast::<ISimpleAudioVolume>() {
                     if let Some(v) = volume {
                         let _ = vol_iface.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null());
                         changed = true;
