@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b1d28"/>
+      <stop offset="48%" stop-color="#10121c"/>
+      <stop offset="100%" stop-color="#07080e"/>
+    </linearGradient>
+    <radialGradient id="glowAmber" cx="24%" cy="16%" r="72%">
+      <stop offset="0%" stop-color="#ff8a42" stop-opacity="0.62"/>
+      <stop offset="54%" stop-color="#a855f7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#07080e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="84%" cy="84%" r="64%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#07080e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bars" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff8a42"/>
+      <stop offset="55%" stop-color="#ffe1c2"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.42"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.34"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="badgeBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9b54"/>
+      <stop offset="100%" stop-color="#e05638"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Main premium obsidian squircle -->
+  <rect x="20" y="20" width="472" height="472" rx="114" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="114" fill="url(#glowAmber)"/>
+  <rect x="20" y="20" width="472" height="472" rx="114" fill="url(#glowCyan)"/>
+  <path d="M134 20 H378 Q492 20 492 134 V210 Q256 268 20 210 V134 Q20 20 134 20 Z" fill="url(#sheen)"/>
+  <rect x="22" y="22" width="468" height="468" rx="112" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <!-- Glass notch chamber -->
+  <rect x="108" y="122" width="296" height="252" rx="70" fill="#ffffff" fill-opacity="0.07" stroke="#ffffff" stroke-opacity="0.20" stroke-width="3"/>
+
+  <!-- Crisp 5-bar AUDNIX wave emblem -->
+  <rect x="158" y="216" width="26" height="64" rx="13" fill="url(#bars)" opacity="0.80"/>
+  <rect x="200" y="174" width="26" height="148" rx="13" fill="url(#bars)" opacity="0.95"/>
+  <rect x="242" y="148" width="26" height="200" rx="13" fill="#ffffff"/>
+  <rect x="284" y="184" width="26" height="128" rx="13" fill="url(#bars)" opacity="0.95"/>
+  <rect x="326" y="222" width="26" height="52" rx="13" fill="url(#bars)" opacity="0.80"/>
+
+  <!-- Sleek glowing bottom-right install badge (replaces ugly NSIS icon!) -->
+  <circle cx="404" cy="404" r="82" fill="#090a10"/>
+  <circle cx="404" cy="404" r="68" fill="url(#badgeBg)" stroke="#ffffff" stroke-opacity="0.28" stroke-width="3"/>
+  <path d="M404 368 V422 M378 400 L404 426 L430 400" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M376 442 H432" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.9"/>
+</svg>
