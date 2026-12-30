@@ -1,6 +1,6 @@
 [package]
 name = "audnix"
-version = "2.2.0"
+version = "2.3.0"
 description = "Ultra-lightweight frosted-glass edge music player with live Spotify sync, online library, and synced lyrics."
 authors = ["Saurabh Rajpoot <sprsaurabh4444@gmail.com>"]
 license = "MIT"

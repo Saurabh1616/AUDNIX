@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const API: &str = "https://api.spotify.com/v1";
 const REDIRECT: &str = "http://127.0.0.1:43821/callback";
+pub const DEFAULT_CLIENT_ID: &str = "98c41181e9d14a43a88a0bd4f081a14c";
 
 fn now_sec() -> u64 {
     SystemTime::now()
@@ -52,7 +53,7 @@ fn parse_spotify_track(t: &Value) -> Option<Track> {
 }
 
 pub async fn get_valid_token(store: &AppStore) -> Option<String> {
-    let (client_id, access, refresh, exp) = {
+    let (stored_cid, access, refresh, exp) = {
         let s = store.settings.lock().unwrap();
         (
             s.spotify_client_id.clone(),
@@ -60,6 +61,11 @@ pub async fn get_valid_token(store: &AppStore) -> Option<String> {
             s.spotify_refresh_token.clone(),
             s.spotify_token_expires_at,
         )
+    };
+    let client_id = if stored_cid.trim().is_empty() {
+        DEFAULT_CLIENT_ID.to_string()
+    } else {
+        stored_cid
     };
     if !access.is_empty() && exp > now_sec() + 60 {
         return Some(access);

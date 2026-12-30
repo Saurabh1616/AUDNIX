@@ -1207,10 +1207,9 @@
       syncVolumeSliders();
     }));
 
-    // Optional Spotify PKCE Login inside Options drawer
+    // True 1-click Spotify PKCE Login (built-in Client ID, zero setup!)
     const spBtn = $('btnSpotifyConnect');
     const spBtnText = $('spotifyBtnText');
-    const spInput = $('spotifyClientIdInput');
     const spStatus = $('spotifyConnStatus');
     const setSpBtnState = (connected) => {
       if (spBtnText) spBtnText.textContent = connected ? 'Spotify Connected (Log out)' : 'Log in with Spotify';
@@ -1226,11 +1225,10 @@
         if (spStatus) {
           spStatus.textContent = state.spotifyConnected
             ? 'Connected! Live Queue, Like & Search active.'
-            : 'Redirect URI: http://127.0.0.1:43821/callback';
+            : 'One-click browser login for live Queue, Like & Search.';
         }
       } catch {}
     };
-    $('btnOpenSpDash')?.addEventListener('click', () => api?.openExternal('https://developer.spotify.com/dashboard'));
     spBtn?.addEventListener('click', async () => {
       if (state.spotifyConnected) {
         await api?.spotifyDisconnect?.();
@@ -1239,20 +1237,13 @@
         showToast('Spotify disconnected');
         return;
       }
-      const cid = spInput?.value?.trim() || state.settings.spotifyClientId || '';
-      if (!cid) {
-        const det = spInput?.closest('details');
-        if (det) det.open = true;
-        showToast('Paste your Spotify Client ID once to log in');
-        return;
-      }
       try {
         const rand = new Uint8Array(32);
         crypto.getRandomValues(rand);
         const verifier = btoa(String.fromCharCode(...rand)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
         const challenge = btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        await api.spotifyConnectStart(cid, challenge, verifier);
+        await api.spotifyConnectStart(challenge, verifier);
         showToast('Complete Spotify login in browser…');
       } catch (err) {
         showToast(`Connect error: ${String(err).slice(0, 32)}`);
@@ -1489,9 +1480,6 @@
     // Check immediately if Spotify is already playing
     if (api?.mediaPoll && state.settings.syncSpotify) {
       api.mediaPoll().then((m) => handleExternalMedia(m)).catch(() => {});
-      if (state.settings.spotifyClientId && $('spotifyClientIdInput')) {
-        $('spotifyClientIdInput').value = state.settings.spotifyClientId;
-      }
       api.spotifyStatus?.().then((st) => {
         state.spotifyConnected = Boolean(st?.connected);
         const t = $('spotifyBtnText');

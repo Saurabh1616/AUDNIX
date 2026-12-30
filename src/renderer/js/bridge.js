@@ -47,8 +47,8 @@
     spotifyPlayUri: (uri) => invoke('spotify_play_uri', { uri }),
     spotifyToggleLike: (like) => invoke('spotify_toggle_like', { like: Boolean(like) }),
     spotifyDisconnect: () => invoke('spotify_disconnect'),
-    spotifyConnectStart: (clientId, codeChallenge, verifier) =>
-      invoke('spotify_connect_start', { clientId, codeChallenge, verifier }),
+    spotifyConnectStart: (codeChallenge, verifier) =>
+      invoke('spotify_connect_start', { codeChallenge, verifier }),
 
     openExternal: (url) => invoke('sys_open_external', { url }),
     checkUpdate: () => invoke('sys_check_update'),

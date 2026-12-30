@@ -324,17 +324,13 @@ fn spotify_disconnect(state: tauri::State<'_, AppState>) -> bool {
 async fn spotify_connect_start(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
-    client_id: String,
     code_challenge: String,
     verifier: String,
 ) -> Result<bool, String> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    let cid = client_id.trim().to_string();
-    if cid.is_empty() {
-        return Err("Enter your Spotify Client ID first".into());
-    }
+    let cid = spotify_api::DEFAULT_CLIENT_ID.to_string();
     state.store.update_settings(json!({ "spotifyClientId": cid }));
 
     let scope = "user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify";
