@@ -18,10 +18,10 @@ Hover the notch, search any song, follow synced lyrics, and get back to work. Fr
 
 <p>
 <a href="https://saurabh1616.github.io/AUDNIX/"><b>Website &amp; Live Demo</b></a> ·
-<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest"><b>Download</b></a> ·
+<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-x64-Setup.exe"><b>Windows</b></a> ·
+<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-arm64.dmg"><b>macOS</b></a> ·
+<a href="https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-x86_64.AppImage"><b>Linux</b></a> ·
 <a href="#features">Features</a> ·
-<a href="#install">Install</a> ·
-<a href="#build-from-source">Build</a> ·
 <a href="#support-development">Sponsor</a>
 </p>
 
@@ -59,20 +59,24 @@ Hover the notch, search any song, follow synced lyrics, and get back to work. Fr
 
 ## Install
 
-Visit **[saurabh1616.github.io/AUDNIX](https://saurabh1616.github.io/AUDNIX/)** for automatic OS detection, or grab the build for your system from [Releases](https://github.com/Saurabh1616/AUDNIX/releases/latest):
+Visit **[saurabh1616.github.io/AUDNIX](https://saurabh1616.github.io/AUDNIX/)** for automatic OS detection, or grab your build directly:
 
 ### Windows (10 / 11)
-- Download the **NSIS installer** or **portable `.exe`** (`x64` or `ARM64`).
+- **x64 Installer (recommended):** [AUDNIX-win-x64-Setup.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-x64-Setup.exe) (90.9 MB)
+- **x64 Portable:** [AUDNIX-win-x64.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-x64.exe) (83.7 MB)
+- **ARM64 (Snapdragon):** [AUDNIX-win-arm64-Setup.exe](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-arm64-Setup.exe) · [Portable](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-win-arm64.exe)
 - Because community builds aren't code-signed yet, click **More info › Run anyway** if SmartScreen prompts.
 
 ### macOS (11+, Apple Silicon & Intel)
-- Download `AUDNIX-mac-arm64.dmg` (M1–M4) or `AUDNIX-mac-x64.dmg` (Intel) and drag **AUDNIX** to Applications.
+- **Apple Silicon (M1–M4):** [AUDNIX-mac-arm64.dmg](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-arm64.dmg) (106.7 MB) · [ZIP](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-arm64.zip)
+- **Intel Mac:** [AUDNIX-mac-x64.dmg](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-x64.dmg) (110.9 MB) · [ZIP](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-mac-x64.zip)
 - On first launch, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
 ### Linux
-- Download `AUDNIX-linux-x64.AppImage`, `.deb`, or `.tar.gz`.
-- For AppImage: `chmod +x AUDNIX-*.AppImage && ./AUDNIX-*.AppImage`.
-- For Debian/Ubuntu: `sudo dpkg -i AUDNIX-*.deb`.
+- **Universal AppImage:** [AUDNIX-linux-x86_64.AppImage](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-x86_64.AppImage) (111.2 MB) — `chmod +x` and run
+- **Debian / Ubuntu:** [AUDNIX-linux-amd64.deb](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-amd64.deb) (88.4 MB) — `sudo dpkg -i AUDNIX-linux-amd64.deb`
+- **Portable archive:** [AUDNIX-linux-x64.tar.gz](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/AUDNIX-linux-x64.tar.gz) (105.4 MB)
+- **Verify downloads:** [SHA256SUMS.txt](https://github.com/Saurabh1616/AUDNIX/releases/latest/download/SHA256SUMS.txt) · [All Releases](https://github.com/Saurabh1616/AUDNIX/releases)
 
 ## Build from source
 
