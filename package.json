@@ -33,9 +33,9 @@
     "icons": "node scripts/generate-icons.mjs",
     "showcase": "node scripts/capture-showcase.mjs",
     "build": "electron-builder",
-    "build:win": "electron-builder --win --x64 --arm64",
-    "build:mac": "electron-builder --mac --x64 --arm64",
-    "build:linux": "electron-builder --linux AppImage deb tar.gz",
+    "build:win": "electron-builder --win --x64 --arm64 --publish never",
+    "build:mac": "electron-builder --mac --x64 --arm64 --publish never",
+    "build:linux": "electron-builder --linux AppImage deb tar.gz --publish never",
     "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/store.js && node --check src/main/ytmusic.js && node --check src/main/proxy.js && node --check src/renderer/js/color.js && node --check src/renderer/js/audio.js && node --check src/renderer/js/demo-data.js && node --check src/renderer/js/app.js"
   },
   "devDependencies": {
@@ -75,14 +75,15 @@
           "arch": ["x64", "arm64"]
         }
       ],
-      "artifactName": "AUDNIX-${os}-${arch}-${target}.${ext}"
+      "artifactName": "AUDNIX-win-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "AUDNIX"
+      "shortcutName": "AUDNIX",
+      "artifactName": "AUDNIX-win-${arch}-Setup.${ext}"
     },
     "mac": {
       "icon": "assets/icons/icon.png",
