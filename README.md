@@ -14,7 +14,7 @@ Use it as a <b>standalone online player</b> with zero login — or click <b>Log 
 <img src="https://img.shields.io/badge/Linux-7.0%20MB-38bdf8" alt="Linux 7.0 MB">
 <img src="https://img.shields.io/badge/Tauri%20v2-Rust-f59e0b" alt="Tauri v2 + Rust">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38c172" alt="MIT license"></a>
-<a href="#support-development"><img src="https://img.shields.io/badge/Sponsor-UPI%20%7C%20GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor"></a>
+<a href="#support-development"><img src="https://img.shields.io/badge/Sponsor-UPI%20%7C%20PayPal%20%7C%20GitHub-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor via UPI, PayPal, or GitHub Sponsors"></a>
 </p>
 
 <p>
@@ -110,6 +110,7 @@ Every `v*` tag triggers [GitHub Actions](.github/workflows/release.yml) to build
 AUDNIX is free and open source under the MIT License. If you enjoy using it, you can support ongoing development directly:
 
 - **UPI (India · 0% fee):** `dinosaur08@slc` — or scan below ([support page](https://saurabh1616.github.io/AUDNIX/#support))
+- **PayPal (International):** [Support via PayPal](https://www.paypal.com/ncp/payment/PFAQUDGC3TBXA)
 - **GitHub Sponsors:** [github.com/sponsors/Saurabh1616](https://github.com/sponsors/Saurabh1616)
 
 <p align="center"><img src="docs/images/upi-qr.png" width="152" alt="UPI QR code for dinosaur08@slc"></p>
