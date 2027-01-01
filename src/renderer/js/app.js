@@ -1042,34 +1042,159 @@
   }
 
   function bindEvents() {
-    // Notch expand + drag-along-edge
+    // Notch expand + smooth pointer-captured drag-along-edge (works on collapsed pill & expanded header)
+    const DRAG_THRESHOLD = 5;
+    const HOVER_EXPAND_DELAY_MS = 220;
+    let dragTarget = null;
+    let dragPointerId = null;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragLastX = 0;
+    let dragLastY = 0;
+    let dragRaf = 0;
     let dragging = false;
     let moved = false;
-    els.notch.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      moved = false;
-      api?.dragNotchStart(e.screenX, e.screenY);
-    });
-    window.addEventListener('pointermove', (e) => {
+    let hoverTimer = null;
+    let suppressHoverUntil = 0;
+
+    const flushDragMove = () => {
+      dragRaf = 0;
       if (!dragging) return;
-      moved = true;
-      api?.dragNotchMove(e.screenX, e.screenY);
-    });
-    window.addEventListener('pointerup', () => {
-      if (!dragging) return;
+      api?.dragNotchMove(dragLastX, dragLastY);
+    };
+
+    const endDrag = (allowClickOpen) => {
+      if (dragPointerId === null) return;
+      const target = dragTarget;
+      const pid = dragPointerId;
+      const wasDragging = dragging;
+      const wasMoved = moved;
+
+      if (dragRaf) {
+        cancelAnimationFrame(dragRaf);
+        dragRaf = 0;
+      }
+      dragTarget = null;
+      dragPointerId = null;
       dragging = false;
-      api?.dragNotchEnd();
-    });
-    els.notch.addEventListener('click', () => {
-      if (!moved) setMode('expanded');
-    });
-    els.notch.addEventListener('mouseenter', () => {
-      if (!api || state.settings.pinOpen) return;
+      moved = false;
+
+      if (target) {
+        try {
+          if (target.hasPointerCapture?.(pid)) target.releasePointerCapture(pid);
+        } catch {
+          // ignore if capture was already released by OS
+        }
+      }
+
+      if (wasDragging) {
+        els.body.classList.remove('is-dragging');
+        suppressHoverUntil = performance.now() + 350;
+        api?.dragNotchEnd();
+      } else if (allowClickOpen && !wasMoved) {
+        setMode('expanded');
+      }
+    };
+
+    const startTrackDrag = (target, e) => {
+      if (e.button !== 0 || dragPointerId !== null) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
       clearTimeout(state.hideTimer);
+      dragTarget = target;
+      dragPointerId = e.pointerId;
+      dragStartX = e.screenX;
+      dragStartY = e.screenY;
+      dragLastX = e.screenX;
+      dragLastY = e.screenY;
+      dragging = false;
+      moved = false;
+      try {
+        target.setPointerCapture?.(e.pointerId);
+      } catch {
+        // fallback gracefully if pointer capture is unavailable
+      }
+    };
+
+    const onDragMove = (e) => {
+      if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+      // Failsafe: if OS released mouse button outside the window, end drag immediately.
+      if ((e.buttons & 1) === 0) {
+        endDrag(false);
+        return;
+      }
+      dragLastX = e.screenX;
+      dragLastY = e.screenY;
+      if (!dragging) {
+        const dist = Math.hypot(e.screenX - dragStartX, e.screenY - dragStartY);
+        if (dist < DRAG_THRESHOLD) return;
+        dragging = true;
+        moved = true;
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        els.body.classList.add('is-dragging');
+        api?.dragNotchStart();
+      }
+      if (!dragRaf) {
+        dragRaf = requestAnimationFrame(flushDragMove);
+      }
+    };
+
+    els.notch.addEventListener('pointerdown', (e) => startTrackDrag(els.notch, e));
+    els.notch.addEventListener('pointermove', onDragMove);
+    els.notch.addEventListener('pointerup', (e) => {
+      if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+      endDrag(true);
+    });
+    els.notch.addEventListener('pointercancel', () => endDrag(false));
+    els.notch.addEventListener('lostpointercapture', () => endDrag(false));
+    els.notch.addEventListener('click', (e) => {
+      // Mouse clicks are handled cleanly on pointerup so drags never trigger clicks; keep keyboard activation working.
+      if (e.detail !== 0) {
+        e.preventDefault();
+        return;
+      }
       setMode('expanded');
     });
+
+    // Also allow dragging the expanded player from empty space in the top bar (works when pinned open too!)
+    const topbar = document.querySelector('.topbar');
+    if (topbar) {
+      topbar.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input, a, .search-pill, .top-actions')) return;
+        startTrackDrag(topbar, e);
+      });
+      topbar.addEventListener('pointermove', onDragMove);
+      topbar.addEventListener('pointerup', (e) => {
+        if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+        endDrag(false);
+      });
+      topbar.addEventListener('pointercancel', () => endDrag(false));
+      topbar.addEventListener('lostpointercapture', () => endDrag(false));
+    }
+
+    window.addEventListener('blur', () => endDrag(false));
+
+    els.notch.addEventListener('mouseenter', () => {
+      if (!api || state.settings.pinOpen || dragging || dragPointerId !== null) return;
+      if (performance.now() < suppressHoverUntil) return;
+      clearTimeout(state.hideTimer);
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => {
+        hoverTimer = null;
+        if (!dragging && dragPointerId === null && !state.settings.pinOpen && state.mode === 'collapsed') {
+          setMode('expanded');
+        }
+      }, HOVER_EXPAND_DELAY_MS);
+    });
+    els.notch.addEventListener('mouseleave', () => {
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
+    });
     els.player.addEventListener('mouseleave', () => {
-      if (!api || state.settings.pinOpen || !els.menuPopover.hidden || !els.playlistModal.hidden || !$('updateModal')?.hidden) return;
+      if (!api || state.settings.pinOpen || dragging || dragPointerId !== null) return;
+      if (performance.now() < suppressHoverUntil) return;
+      if (!els.menuPopover.hidden || !els.playlistModal.hidden || !$('updateModal')?.hidden) return;
       if (document.activeElement === els.searchInput) return;
       clearTimeout(state.hideTimer);
       state.hideTimer = setTimeout(() => setMode('collapsed'), state.settings.autoHideDelayMs || 420);
@@ -1420,7 +1545,12 @@
       if (action === 'prev') prevTrack();
       if (action === 'stop') { state.playing = false; audio.pause(); stopSimClock(); syncPlayButtons(); }
     });
-    api?.on('window:edgeChanged', ({ edge }) => setEdge(edge));
+    api?.on('window:edgeChanged', ({ edge, offset }) => {
+      setEdge(edge);
+      if (typeof offset === 'number' && Number.isFinite(offset)) {
+        state.settings.edgeOffset = offset;
+      }
+    });
     api?.on('settings:changed', (s) => {
       state.settings = { ...state.settings, ...s };
       syncOptionsUI();

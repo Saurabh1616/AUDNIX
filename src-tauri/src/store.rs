@@ -162,6 +162,23 @@ impl AppStore {
         s.clone()
     }
 
+    pub fn set_edge_memory(&self, edge: &str, offset: f64) -> Settings {
+        let mut s = self.settings.lock().unwrap();
+        s.edge = edge.to_string();
+        s.edge_offset = offset;
+        s.clone()
+    }
+
+    pub fn persist_settings(&self) {
+        let val = {
+            let s = self.settings.lock().unwrap();
+            serde_json::to_value(&*s).ok()
+        };
+        if let Some(v) = val {
+            Self::save_json(&self.dir.join("settings.json"), &v);
+        }
+    }
+
     pub fn save_library(&self, lib: Value) -> Value {
         let mut l = self.library.lock().unwrap();
         *l = lib;

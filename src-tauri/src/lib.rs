@@ -12,7 +12,7 @@ use std::time::Duration;
 use store::{AppStore, Settings};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_shell::ShellExt;
@@ -30,14 +30,12 @@ struct AppState {
     store: Arc<AppStore>,
     proxy: Arc<AsyncMutex<Option<StreamProxy>>>,
     expanded: AtomicBool,
+    dragging: AtomicBool,
+    drag_grab: std::sync::Mutex<Option<(f64, f64)>>,
 }
 
-fn apply_bounds(win: &WebviewWindow, store: &AppStore, expanded: bool) {
-    let s = store.settings.lock().unwrap().clone();
-    let edge = s.edge.as_str();
-    let offset = s.edge_offset.clamp(0.06, 0.94);
-
-    let (w, h) = if !expanded {
+fn notch_size(edge: &str, expanded: bool) -> (f64, f64) {
+    if !expanded {
         if edge == "top" {
             (NOTCH_LONG_H, NOTCH_THIN_H)
         } else {
@@ -45,42 +43,87 @@ fn apply_bounds(win: &WebviewWindow, store: &AppStore, expanded: bool) {
         }
     } else {
         (EXPANDED_W, EXPANDED_H)
-    };
+    }
+}
 
+fn monitor_work_area(m: &Monitor) -> (f64, f64, f64, f64, f64) {
+    let sc = m.scale_factor();
+    let area = m.work_area();
+    (
+        area.position.x as f64 / sc,
+        area.position.y as f64 / sc,
+        area.size.width as f64 / sc,
+        area.size.height as f64 / sc,
+        sc,
+    )
+}
+
+fn pick_edge_with_hysteresis(cur_edge: &str, rel_x: f64, rel_y: f64) -> &'static str {
+    match cur_edge {
+        "top" => {
+            if rel_y > 0.18 || rel_x < 0.06 || rel_x > 0.94 {
+                if rel_x < 0.5 { "left" } else { "right" }
+            } else {
+                "top"
+            }
+        }
+        "left" => {
+            if rel_y < 0.09 && rel_x > 0.10 && rel_x < 0.90 {
+                "top"
+            } else if rel_x > 0.62 {
+                "right"
+            } else {
+                "left"
+            }
+        }
+        _ => {
+            if rel_y < 0.09 && rel_x > 0.10 && rel_x < 0.90 {
+                "top"
+            } else if rel_x < 0.38 {
+                "left"
+            } else {
+                "right"
+            }
+        }
+    }
+}
+
+fn place_on_monitor(win: &WebviewWindow, m: Option<&Monitor>, edge: &str, offset: f64, expanded: bool, resize: bool) {
+    let (w, h) = notch_size(edge, expanded);
+    let offset = offset.clamp(0.02, 0.98);
+    let (ax, ay, aw, ah, sc) = if let Some(mon) = m {
+        let a = mon.work_area();
+        (a.position.x, a.position.y, a.size.width as i32, a.size.height as i32, mon.scale_factor())
+    } else {
+        (0, 0, 1920, 1080, 1.0)
+    };
+    let pw = (w * sc).round() as i32;
+    let ph = (h * sc).round() as i32;
+    let (px, py) = if edge == "top" {
+        let free_w = (aw - pw).max(0);
+        let x = ax + (free_w as f64 * offset).round() as i32;
+        (x.clamp(ax, ax + free_w), ay)
+    } else {
+        let free_h = (ah - ph).max(0);
+        let y = ay + (free_h as f64 * offset).round() as i32;
+        let x = if edge == "left" { ax } else { ax + (aw - pw).max(0) };
+        (x, y.clamp(ay, ay + free_h))
+    };
+    if resize {
+        let _ = win.set_size(PhysicalSize::new(pw as u32, ph as u32));
+    }
+    let _ = win.set_position(PhysicalPosition::new(px, py));
+}
+
+fn apply_bounds(win: &WebviewWindow, store: &AppStore, expanded: bool) {
+    let s = store.settings.lock().unwrap().clone();
     let monitor = win
         .current_monitor()
         .ok()
         .flatten()
         .or_else(|| win.primary_monitor().ok().flatten());
-
-    let (sx, sy, sw, sh, scale) = if let Some(m) = monitor {
-        let sc = m.scale_factor();
-        let pos = m.position();
-        let sz = m.size();
-        (
-            pos.x as f64 / sc,
-            pos.y as f64 / sc,
-            sz.width as f64 / sc,
-            sz.height as f64 / sc,
-            sc,
-        )
-    } else {
-        (0.0, 0.0, 1920.0, 1080.0, 1.0)
-    };
-    let _ = scale;
-
-    let (x, y) = if edge == "top" {
-        let px = (sx + (sw - w) * offset).clamp(sx, sx + (sw - w).max(0.0));
-        (px, sy)
-    } else {
-        let py = (sy + (sh - h) * offset).clamp(sy, sy + (sh - h).max(0.0));
-        let px = if edge == "left" { sx } else { sx + sw - w };
-        (px, py)
-    };
-
     let _ = win.set_title("");
-    let _ = win.set_size(LogicalSize::new(w, h));
-    let _ = win.set_position(LogicalPosition::new(x, y));
+    place_on_monitor(win, monitor.as_ref(), s.edge.as_str(), s.edge_offset, expanded, true);
 }
 
 #[tauri::command]
@@ -150,7 +193,7 @@ fn window_set_edge(
 ) -> Value {
     let mut patch = json!({ "edge": edge });
     if let Some(off) = offset {
-        patch["edgeOffset"] = json!(off.clamp(0.06, 0.94));
+        patch["edgeOffset"] = json!(off.clamp(0.02, 0.98));
     }
     let next = state.store.update_settings(patch);
     if let Some(win) = app.get_webview_window("main") {
@@ -164,51 +207,111 @@ fn window_set_edge(
 }
 
 #[tauri::command]
+fn window_drag_start(app: AppHandle, state: tauri::State<'_, AppState>) {
+    state.dragging.store(true, Ordering::Relaxed);
+    let grab = app.get_webview_window("main").and_then(|win| {
+        let cp = win.cursor_position().ok()?;
+        let wp = win.outer_position().ok()?;
+        let sc = win.scale_factor().unwrap_or(1.0);
+        let cur_edge = state.store.settings.lock().unwrap().edge.clone();
+        let (w, h) = notch_size(&cur_edge, state.expanded.load(Ordering::Relaxed));
+        let gx = ((cp.x - wp.x as f64) / sc).clamp(0.0, w);
+        let gy = ((cp.y - wp.y as f64) / sc).clamp(0.0, h);
+        Some((gx, gy))
+    });
+    *state.drag_grab.lock().unwrap() = grab;
+}
+
+#[tauri::command]
 fn window_drag_move(
     app: AppHandle,
     state: tauri::State<'_, AppState>,
     screen_x: f64,
     screen_y: f64,
 ) {
+    if !state.dragging.load(Ordering::Relaxed) {
+        return;
+    }
     let win = match app.get_webview_window("main") {
         Some(w) => w,
         None => return,
     };
-    let monitor = win
-        .current_monitor()
-        .ok()
-        .flatten()
-        .or_else(|| win.primary_monitor().ok().flatten());
-    let (sx, sy, sw, sh) = if let Some(m) = monitor {
-        let sc = m.scale_factor();
-        let p = m.position();
-        let sz = m.size();
-        (
-            p.x as f64 / sc,
-            p.y as f64 / sc,
-            sz.width as f64 / sc,
-            sz.height as f64 / sc,
-        )
+
+    // Prefer OS physical cursor coordinates — immune to WebView2 screenX/screenY drift while moving a transparent window.
+    let phys_cursor = win.cursor_position().ok();
+    let monitor = if let Some(cp) = phys_cursor {
+        win.monitor_from_point(cp.x, cp.y)
+            .ok()
+            .flatten()
+            .or_else(|| win.current_monitor().ok().flatten())
+            .or_else(|| win.primary_monitor().ok().flatten())
     } else {
-        (0.0, 0.0, 1920.0, 1080.0)
+        win.current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| win.primary_monitor().ok().flatten())
     };
 
-    let rel_x = ((screen_x - sx) / sw).clamp(0.0, 1.0);
-    let rel_y = ((screen_y - sy) / sh).clamp(0.0, 1.0);
-    let (edge, offset) = if rel_y < 0.14 && rel_x > 0.12 && rel_x < 0.88 {
-        ("top", rel_x)
-    } else if rel_x < 0.5 {
-        ("left", rel_y)
+    let (sx, sy, sw, sh, sc) = if let Some(m) = monitor.as_ref() {
+        monitor_work_area(m)
     } else {
-        ("right", rel_y)
+        (0.0, 0.0, 1920.0, 1080.0, 1.0)
     };
-    let next = state
-        .store
-        .update_settings(json!({ "edge": edge, "edgeOffset": offset.clamp(0.06, 0.94) }));
-    apply_bounds(&win, &state.store, state.expanded.load(Ordering::Relaxed));
+    let (cx, cy) = if let Some(cp) = phys_cursor {
+        (cp.x / sc, cp.y / sc)
+    } else {
+        (screen_x, screen_y)
+    };
+
+    let rel_x = ((cx - sx) / sw.max(1.0)).clamp(0.0, 1.0);
+    let rel_y = ((cy - sy) / sh.max(1.0)).clamp(0.0, 1.0);
+
+    let expanded = state.expanded.load(Ordering::Relaxed);
+    let cur_edge = state.store.settings.lock().unwrap().edge.clone();
+    let next_edge = pick_edge_with_hysteresis(&cur_edge, rel_x, rel_y);
+    let (w, h) = notch_size(next_edge, expanded);
+    let edge_changed = next_edge != cur_edge;
+
+    let (gx, gy) = if edge_changed {
+        let prev_gy = state.drag_grab.lock().unwrap().map(|(_, y)| y);
+        let next_grab = if cur_edge != "top" && next_edge != "top" {
+            (w * 0.5, prev_gy.unwrap_or(h * 0.5).clamp(0.0, h))
+        } else {
+            (w * 0.5, h * 0.5)
+        };
+        *state.drag_grab.lock().unwrap() = Some(next_grab);
+        next_grab
+    } else {
+        state.drag_grab.lock().unwrap().unwrap_or((w * 0.5, h * 0.5))
+    };
+
+    let offset = if next_edge == "top" {
+        ((cx - sx - gx) / (sw - w).max(1.0)).clamp(0.02, 0.98)
+    } else {
+        ((cy - sy - gy) / (sh - h).max(1.0)).clamp(0.02, 0.98)
+    };
+
+    let next = state.store.set_edge_memory(next_edge, offset);
+    place_on_monitor(&win, monitor.as_ref(), next_edge, offset, expanded, edge_changed);
+    if edge_changed {
+        let _ = app.emit(
+            "window:edgeChanged",
+            json!({ "edge": next.edge, "offset": next.edge_offset }),
+        );
+    }
+}
+
+#[tauri::command]
+fn window_drag_end(app: AppHandle, state: tauri::State<'_, AppState>) {
+    if !state.dragging.swap(false, Ordering::Relaxed) {
+        return;
+    }
+    *state.drag_grab.lock().unwrap() = None;
+    state.store.persist_settings();
+    let s = state.store.settings.lock().unwrap().clone();
     let _ = app.emit(
         "window:edgeChanged",
-        json!({ "edge": next.edge, "offset": next.edge_offset }),
+        json!({ "edge": s.edge, "offset": s.edge_offset }),
     );
 }
 
@@ -559,6 +662,8 @@ pub fn run() {
             store: store.clone(),
             proxy: proxy_slot.clone(),
             expanded: AtomicBool::new(false),
+            dragging: AtomicBool::new(false),
+            drag_grab: std::sync::Mutex::new(None),
         })
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -675,7 +780,9 @@ pub fn run() {
             session_save,
             window_set_expanded,
             window_set_edge,
+            window_drag_start,
             window_drag_move,
+            window_drag_end,
             yt_search,
             yt_suggestions,
             yt_explore,

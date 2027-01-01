@@ -69,10 +69,18 @@ button {
   background: #060608;
   /* Zero outer shadow on transparent window = ZERO grey rectangle halo! */
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  transition: opacity 0.16s ease;
+  transition: opacity 0.16s ease, background 0.14s ease;
   padding: 6px;
   gap: 8px;
+  cursor: grab;
+  touch-action: none;
   -webkit-app-region: no-drag;
+}
+
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing !important;
+  transition: none !important;
 }
 
 body[data-mode="collapsed"] #player { display: none; }
@@ -263,6 +271,8 @@ body[data-bigcover="true"][data-view="now"] .big-cover-layer {
   gap: 8px;
   padding: 15px 15px 10px;
   flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
 }
 
 .search-pill {

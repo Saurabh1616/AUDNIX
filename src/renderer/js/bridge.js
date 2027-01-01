@@ -25,9 +25,9 @@
 
     setExpanded: (expanded) => invoke('window_set_expanded', { expanded: Boolean(expanded) }),
     setEdge: (edge, offset) => invoke('window_set_edge', { edge, offset: offset ?? null }),
-    dragNotchStart: () => {},
+    dragNotchStart: () => invoke('window_drag_start'),
     dragNotchMove: (screenX, screenY) => invoke('window_drag_move', { screenX, screenY }),
-    dragNotchEnd: () => {},
+    dragNotchEnd: () => invoke('window_drag_end'),
 
     search: (query) => invoke('yt_search', { query }),
     suggestions: (query) => invoke('yt_suggestions', { query }),
